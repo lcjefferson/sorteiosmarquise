@@ -130,6 +130,7 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
       if (!res.ok) {
         setMsgError(true);
         setMsg(j.error ?? `Erro no upload (HTTP ${res.status})`);
+        if (res.status === 404 || res.status === 409) await load();
         return;
       }
       if (j.event) setEditing(j.event);

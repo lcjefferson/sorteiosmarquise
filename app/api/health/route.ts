@@ -14,5 +14,11 @@ export async function GET() {
     return NextResponse.json({ status: "ok", storage: mode, db: "up" });
   }
 
-  return NextResponse.json({ status: "ok", storage: mode, db: "n/a" });
+  const warnings: string[] = [];
+  if (process.env.NODE_ENV === "production") {
+    warnings.push(
+      "DATABASE_URL não configurada: dados em arquivo local podem sumir no redeploy e impedir upload de imagens.",
+    );
+  }
+  return NextResponse.json({ status: "ok", storage: mode, db: "n/a", warnings });
 }

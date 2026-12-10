@@ -69,6 +69,12 @@ export async function pgEnsureDefaultEvent(): Promise<ConfraEvent> {
   return ev;
 }
 
+export async function pgGetEventById(id: string): Promise<ConfraEvent | null> {
+  const sql = getSql();
+  const rows = await sql<EventRow[]>`select * from events where id = ${id} limit 1`;
+  return rows[0] ? mapEvent(rows[0]) : null;
+}
+
 export async function pgGetActiveEvent(): Promise<ConfraEvent> {
   const sql = getSql();
   const rows = await sql<EventRow[]>`select * from events where is_active limit 1`;

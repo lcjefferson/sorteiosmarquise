@@ -5,6 +5,7 @@ import {
   pgActivateEvent,
   pgCreateEvent,
   pgGetActiveEvent,
+  pgGetEventById,
   pgListEvents,
   pgUpdateEvent,
 } from "./events-pg";
@@ -28,6 +29,14 @@ export async function getActiveEvent(): Promise<ConfraEvent> {
 async function jsonGetActiveEventFromFile(): Promise<ConfraEvent> {
   const store = await jsonReadFullStore();
   return jsonGetActiveEvent(store);
+}
+
+export async function getEventById(id: string): Promise<ConfraEvent | null> {
+  return withDb(async () => {
+    if (isPostgresStorage()) return pgGetEventById(id);
+    const store = await jsonReadFullStore();
+    return store.events.find((e) => e.id === id) ?? null;
+  });
 }
 
 export async function listEvents(): Promise<ConfraEvent[]> {

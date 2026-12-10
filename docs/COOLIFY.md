@@ -28,9 +28,11 @@ Envie a pasta `marquise-confra-sorteio` para um repositório Git (GitHub, GitLab
 
    | Variável | Valor |
    |----------|--------|
-   | `DATABASE_URL` | URL **interna** do Postgres no Coolify |
+   | `DATABASE_URL` | URL **interna** do Postgres no Coolify — **obrigatório** |
    | `ADMIN_PIN` | PIN do painel admin (troque!) |
    | `COUNTDOWN_SECONDS` | `10` (ou outro) |
+
+   Sem `DATABASE_URL`, o app usa `data/store.json` dentro do container. Cadastros e confras somem no redeploy e o upload de logo/capa pode retornar **404 Confra não encontrada**. Confirme em `GET /api/health` → `"storage": "postgres"` e `"db": "up"`.
 
 5. Coloque app e Postgres na **mesma rede** do Coolify (padrão ao linkar serviços no mesmo projeto).
 6. **Volume persistente** (recomendado): em Storages, monte `/app/data/uploads` no container. Logos e capas também ficam no PostgreSQL, então o upload sobrevive ao redeploy mesmo sem volume.
