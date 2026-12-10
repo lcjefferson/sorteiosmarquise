@@ -23,10 +23,10 @@ Sistema web para cadastro na entrada (tablets), painel administrativo e telão c
 
 | Ambiente | Armazenamento |
 |----------|----------------|
-| **Coolify / VPS** | PostgreSQL (`participants`, `prizes`, `display_state`) |
-| **Dev local** | `data/store.json` (se `DATABASE_URL` estiver vazio) |
+| **Coolify / VPS** | PostgreSQL: participantes, prêmios, confras, telão e **imagens** (`event_images`) |
+| **Dev local** | `data/store.json` + `data/uploads/` (se `DATABASE_URL` estiver vazio) |
 
-Confirme: `GET /api/health` ou `/api/config` → `"storage": "postgres"`.
+Em produção, **`DATABASE_URL` é obrigatório** para os dados sobreviverem ao redeploy. Confirme: `GET /api/health` → `"storage": "postgres"` e `"db": "up"`.
 
 ## Deploy Coolify (resumo)
 

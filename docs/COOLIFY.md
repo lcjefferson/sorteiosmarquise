@@ -35,7 +35,7 @@ Envie a pasta `marquise-confra-sorteio` para um repositório Git (GitHub, GitLab
    Sem `DATABASE_URL`, o app usa `data/store.json` dentro do container. Cadastros e confras somem no redeploy e o upload de logo/capa pode retornar **404 Confra não encontrada**. Confirme em `GET /api/health` → `"storage": "postgres"` e `"db": "up"`.
 
 5. Coloque app e Postgres na **mesma rede** do Coolify (padrão ao linkar serviços no mesmo projeto).
-6. **Volume persistente** (recomendado): em Storages, monte `/app/data/uploads` no container. Logos e capas também ficam no PostgreSQL, então o upload sobrevive ao redeploy mesmo sem volume.
+6. **Volume persistente** (opcional): em **Storages**, monte **`/app/data`** na aplicação. Com `DATABASE_URL`, logos/capas já persistem no Postgres; o volume só guarda cópia em disco.
 7. **Deploy**.
 
 Depois do deploy, em **Admin → Confras e identidade visual** você cria cada ano, envia logo/capa e **ativa** a confra do evento.
@@ -54,9 +54,30 @@ Uso na festa:
 
 Coolify pode usar: `GET /api/health` → `{ "status": "ok", "db": "up" }`.
 
-## 6. Backup
+## 6. Persistência após redeploy (checklist)
 
-No Coolify, faça backup periódico do volume do **PostgreSQL** (participantes e prêmios ficam lá).
+Para **cadastros, prêmios, confras, logos e capas** continuarem após cada deploy:
+
+| O quê | Onde persiste | O que configurar no Coolify |
+|--------|----------------|-----------------------------|
+| Participantes, prêmios, sorteios | PostgreSQL | Serviço **PostgreSQL** com volume persistente (padrão do Coolify) |
+| Confras (nome, ano, URLs) | PostgreSQL | `DATABASE_URL` na aplicação |
+| **Imagens** (logo/capa enviadas) | PostgreSQL (`event_images`) | Mesmo `DATABASE_URL` — não depende só de pasta no container |
+| Cache de arquivo (opcional) | Disco do container | Volume **`/app/data`** na aplicação (acelera leitura; o banco é a fonte da verdade) |
+
+**Checklist antes da festa**
+
+1. Existe recurso **PostgreSQL** no projeto.
+2. A aplicação tem **`DATABASE_URL`** (URL interna, não pública).
+3. `GET /api/health` → `"storage": "postgres"` e `"db": "up"`.
+4. (Opcional) Storage na app: mount **`/app/data`**.
+5. Backup agendado do **Postgres** no Coolify.
+
+Sem `DATABASE_URL`, tudo fica em `data/store.json` **dentro do container**: some no redeploy e o upload pode dar **404**.
+
+## 7. Backup
+
+No Coolify, faça backup periódico do volume do **PostgreSQL**. Lá ficam participantes, prêmios, confras e as imagens (`event_images`).
 
 ## Teste local antes do deploy
 

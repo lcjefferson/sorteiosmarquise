@@ -16,6 +16,7 @@ export default function AdminPage() {
   const [newPrize, setNewPrize] = useState("");
   const [newPrizeDesc, setNewPrizeDesc] = useState("");
   const [busy, setBusy] = useState("");
+  const [storageWarning, setStorageWarning] = useState("");
   const { data: display } = useDisplayStream();
 
   const loadData = useCallback(async () => {
@@ -38,7 +39,20 @@ export default function AdminPage() {
       .then((r) => r.json())
       .then((j: { authenticated: boolean }) => {
         setAuthed(j.authenticated);
-        if (j.authenticated) void loadData();
+        if (j.authenticated) {
+          void loadData();
+          fetch("/api/config")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((cfg: { warnings?: string[]; persistent?: boolean } | null) => {
+              if (cfg?.warnings?.[0]) setStorageWarning(cfg.warnings[0]);
+              else if (cfg && cfg.persistent === false) {
+                setStorageWarning(
+                  "Dados não estão persistindo no banco. Configure DATABASE_URL + PostgreSQL no Coolify.",
+                );
+              }
+            })
+            .catch(() => undefined);
+        }
       });
   }, [loadData]);
 
@@ -173,6 +187,12 @@ export default function AdminPage() {
         </div>
       </div>
       <BrandHeader key={display.branding?.id} />
+
+      {storageWarning ? (
+        <div className="mt-4 rounded-xl border border-red-400/40 bg-red-950/40 px-4 py-3 text-sm text-red-100">
+          {storageWarning}
+        </div>
+      ) : null}
 
       <AdminEventsPanel onChanged={() => void loadData()} />
 
