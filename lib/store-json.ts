@@ -132,5 +132,3 @@ export async function jsonCommitRaffleStart(
 export async function jsonWriteFullStoreExport(store: Store): Promise<void> {
   await jsonWriteFullStore(store);
 }
-
-export { jsonReadFullStore };
