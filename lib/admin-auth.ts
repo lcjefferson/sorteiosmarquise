@@ -11,6 +11,11 @@ export function getCountdownSeconds(): number {
   return Number.isFinite(n) && n >= 3 && n <= 60 ? Math.floor(n) : 10;
 }
 
+export function getWinnerDisplaySeconds(): number {
+  const n = Number(process.env.WINNER_DISPLAY_SECONDS ?? "15");
+  return Number.isFinite(n) && n >= 5 && n <= 120 ? Math.floor(n) : 15;
+}
+
 export async function isAdminAuthenticated(): Promise<boolean> {
   const jar = await cookies();
   const token = jar.get(ADMIN_COOKIE)?.value;

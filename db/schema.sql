@@ -20,9 +20,12 @@ create table if not exists participants (
   nome text not null,
   setor text not null,
   empresa_filial text not null,
+  cpf text not null,
+  cpf_norm text not null,
   telefone text not null,
   telefone_norm text not null,
   created_at timestamptz not null default now(),
+  unique (event_id, cpf_norm),
   unique (event_id, telefone_norm)
 );
 

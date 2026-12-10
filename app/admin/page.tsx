@@ -113,13 +113,15 @@ export default function AdminPage() {
   }
 
   async function backToIdle() {
+    setBusy("idle");
     await fetch("/api/display/idle", { method: "POST" });
+    setBusy("");
   }
 
   function exportCsv() {
-    const header = "nome;setor;empresa_filial;telefone;cadastro_em";
+    const header = "nome;cpf;setor;empresa_filial;telefone;cadastro_em";
     const rows = participants.map((p) =>
-      [p.nome, p.setor, p.empresaFilial, p.telefone, p.createdAt]
+      [p.nome, p.cpf, p.setor, p.empresaFilial, p.telefone, p.createdAt]
         .map((c) => `"${String(c).replace(/"/g, '""')}"`)
         .join(";"),
     );
@@ -209,16 +211,29 @@ export default function AdminPage() {
         {display.phase === "winner" ? (
           <button
             type="button"
+            disabled={busy === "idle"}
             onClick={() => void backToIdle()}
-            className="mt-4 rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/15"
+            className="mt-4 rounded-lg bg-marquise-gold px-4 py-2 text-sm font-semibold text-marquise-dark hover:opacity-90 disabled:opacity-50"
           >
-            Voltar telão para “aguardando”
+            Liberar próximo sorteio agora
           </button>
+        ) : null}
+        {display.phase !== "idle" ? (
+          <p className="mt-3 text-sm text-marquise-gold-light/90">
+            {display.phase === "countdown"
+              ? "Contagem no telão — aguarde terminar para o próximo sorteio."
+              : "Ganhador no telão — em ~15s volta sozinho ou use o botão acima."}
+          </p>
         ) : null}
       </section>
 
       <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
         <h2 className="text-lg font-semibold">Prêmios</h2>
+        {display.phase !== "idle" ? (
+          <p className="mt-2 text-sm text-white/55">
+            Botão Sortear libera quando o telão estiver em <strong className="text-white">aguardando</strong> (fase idle).
+          </p>
+        ) : null}
         <form onSubmit={addPrize} className="mt-4 flex flex-col gap-2 sm:flex-row">
           <input
             className="flex-1 rounded-xl border border-white/15 bg-black/30 px-3 py-2"
@@ -301,6 +316,7 @@ export default function AdminPage() {
             <thead className="sticky top-0 bg-marquise-panel text-white/60">
               <tr>
                 <th className="p-2">Nome</th>
+                <th className="p-2">CPF</th>
                 <th className="p-2">Setor</th>
                 <th className="p-2">Empresa</th>
                 <th className="p-2">Telefone</th>
@@ -310,6 +326,7 @@ export default function AdminPage() {
               {participants.map((p) => (
                 <tr key={p.id} className="border-t border-white/5">
                   <td className="p-2">{p.nome}</td>
+                  <td className="p-2 whitespace-nowrap">{p.cpf}</td>
                   <td className="p-2">{p.setor}</td>
                   <td className="p-2">{p.empresaFilial}</td>
                   <td className="p-2 whitespace-nowrap">{p.telefone}</td>

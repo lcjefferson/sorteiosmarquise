@@ -66,3 +66,20 @@ create table if not exists event_images (
   bytes bytea not null,
   primary key (event_id, kind, filename)
 );
+
+alter table if exists participants add column if not exists cpf text;
+alter table if exists participants add column if not exists cpf_norm text;
+
+update participants
+set cpf = coalesce(nullif(cpf, ''), '—')
+where cpf is null or cpf = '';
+
+update participants
+set cpf_norm = 'legacy-' || id::text
+where cpf_norm is null or cpf_norm = '';
+
+alter table if exists participants alter column cpf set not null;
+alter table if exists participants alter column cpf_norm set not null;
+
+drop index if exists idx_participants_event_cpf;
+create unique index if not exists idx_participants_event_cpf on participants (event_id, cpf_norm);

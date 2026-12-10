@@ -75,6 +75,8 @@ export function jsonMigrateLegacyStore(store: Store & { display?: unknown }): St
   const active = jsonEnsureEvents(s);
   for (const p of s.participants ?? []) {
     if (!p.eventId) p.eventId = active.id;
+    const row = p as { cpf?: string };
+    if (!row.cpf?.trim()) row.cpf = "—";
   }
   for (const p of s.prizes ?? []) {
     if (!p.eventId) p.eventId = active.id;

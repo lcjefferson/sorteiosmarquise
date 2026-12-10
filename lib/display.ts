@@ -1,5 +1,6 @@
 import type { PublicDisplayPayload } from "./types";
 import { toPublicBranding } from "./branding";
+import { getWinnerDisplaySeconds } from "./admin-auth";
 import { eligibleParticipants, maskPhone, sortPrizes } from "./store";
 import type { ActiveStoreView } from "./store";
 
@@ -10,11 +11,26 @@ export function countdownSecondsFromView(view: ActiveStoreView, now = Date.now()
 }
 
 export function syncDisplayPhase(view: ActiveStoreView, now = Date.now()): void {
-  if (view.display.phase !== "countdown" || !view.display.countdownEndsAt) return;
-  const end = new Date(view.display.countdownEndsAt).getTime();
-  if (now >= end) {
-    view.display.phase = "winner";
-    view.display.updatedAt = new Date().toISOString();
+  const d = view.display;
+
+  if (d.phase === "countdown" && d.countdownEndsAt) {
+    const end = new Date(d.countdownEndsAt).getTime();
+    if (now >= end) {
+      d.phase = "winner";
+      d.updatedAt = new Date(now).toISOString();
+    }
+    return;
+  }
+
+  if (d.phase === "winner" && d.updatedAt) {
+    const showUntil = new Date(d.updatedAt).getTime() + getWinnerDisplaySeconds() * 1000;
+    if (now >= showUntil) {
+      d.phase = "idle";
+      d.prizeId = null;
+      d.winnerId = null;
+      d.countdownEndsAt = null;
+      d.updatedAt = new Date(now).toISOString();
+    }
   }
 }
 

@@ -3,14 +3,27 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { BrandHeader } from "@/components/brand-header";
+import { formatCpf, normalizeCpf } from "@/lib/store-helpers";
 
 export default function CadastroPage() {
   const [nome, setNome] = useState("");
   const [setor, setSetor] = useState("");
   const [empresaFilial, setEmpresaFilial] = useState("");
+  const [cpf, setCpf] = useState("");
   const [telefone, setTelefone] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
   const [message, setMessage] = useState("");
+
+  function onCpfChange(value: string) {
+    const digits = normalizeCpf(value).slice(0, 11);
+    if (digits.length <= 3) setCpf(digits);
+    else if (digits.length <= 6) setCpf(`${digits.slice(0, 3)}.${digits.slice(3)}`);
+    else if (digits.length <= 9) {
+      setCpf(`${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`);
+    } else {
+      setCpf(`${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`);
+    }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -20,7 +33,13 @@ export default function CadastroPage() {
       const res = await fetch("/api/participants", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, setor, empresaFilial, telefone }),
+        body: JSON.stringify({
+          nome,
+          setor,
+          empresaFilial,
+          cpf: formatCpf(cpf),
+          telefone,
+        }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
@@ -33,6 +52,7 @@ export default function CadastroPage() {
       setNome("");
       setSetor("");
       setEmpresaFilial("");
+      setCpf("");
       setTelefone("");
     } catch {
       setStatus("error");
@@ -52,7 +72,7 @@ export default function CadastroPage() {
       </div>
       <BrandHeader compact showCapa />
       <p className="mt-6 text-center text-base text-white/75">
-        Preencha para participar dos sorteios da noite. Campos obrigatórios.
+        Preencha para participar dos sorteios da noite. <strong className="text-white">Um CPF por pessoa.</strong>
       </p>
 
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
@@ -63,6 +83,18 @@ export default function CadastroPage() {
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             autoComplete="name"
+            required
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-white/70">
+          CPF
+          <input
+            className={inputClass}
+            inputMode="numeric"
+            autoComplete="off"
+            value={cpf}
+            onChange={(e) => onCpfChange(e.target.value)}
+            placeholder="000.000.000-00"
             required
           />
         </label>

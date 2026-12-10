@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import type { DisplayPhase, DisplayState, Participant, Prize } from "./types";
 import { getSql } from "./db";
-import { normalizePhone } from "./store-helpers";
+import { normalizeCpf, normalizePhone } from "./store-helpers";
 import { pgGetActiveEvent } from "./events-pg";
 import type { ActiveStoreView } from "./store";
 
@@ -11,6 +11,7 @@ type ParticipantRow = {
   nome: string;
   setor: string;
   empresa_filial: string;
+  cpf: string;
   telefone: string;
   created_at: Date;
 };
@@ -41,6 +42,7 @@ function mapParticipant(row: ParticipantRow): Participant {
     nome: row.nome,
     setor: row.setor,
     empresaFilial: row.empresa_filial,
+    cpf: row.cpf,
     telefone: row.telefone,
     createdAt: row.created_at.toISOString(),
   };
@@ -74,7 +76,7 @@ export async function pgReadActiveStore(): Promise<ActiveStoreView> {
   const sql = getSql();
 
   const participants = await sql<ParticipantRow[]>`
-    select id, event_id, nome, setor, empresa_filial, telefone, created_at
+    select id, event_id, nome, setor, empresa_filial, cpf, telefone, created_at
     from participants where event_id = ${event.id}
     order by created_at desc
   `;
@@ -136,18 +138,23 @@ export async function pgInsertParticipant(
 ): Promise<{ participant?: Participant; duplicate?: boolean }> {
   const sql = getSql();
   const id = randomUUID();
+  const cpf_norm = normalizeCpf(input.cpf);
   const telefone_norm = normalizePhone(input.telefone);
   const created_at = new Date();
 
   try {
     await sql`
-      insert into participants (id, event_id, nome, setor, empresa_filial, telefone, telefone_norm, created_at)
+      insert into participants (
+        id, event_id, nome, setor, empresa_filial, cpf, cpf_norm, telefone, telefone_norm, created_at
+      )
       values (
         ${id},
         ${eventId},
         ${input.nome},
         ${input.setor},
         ${input.empresaFilial},
+        ${input.cpf},
+        ${cpf_norm},
         ${input.telefone},
         ${telefone_norm},
         ${created_at}
@@ -166,6 +173,7 @@ export async function pgInsertParticipant(
       nome: input.nome,
       setor: input.setor,
       empresaFilial: input.empresaFilial,
+      cpf: input.cpf,
       telefone: input.telefone,
       createdAt: created_at.toISOString(),
     },

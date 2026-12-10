@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { insertParticipant, normalizePhone, readActiveStore } from "@/lib/store";
+import {
+  formatCpf,
+  insertParticipant,
+  isValidCpf,
+  normalizePhone,
+  readActiveStore,
+} from "@/lib/store";
 
 export async function GET() {
   const admin = await isAdminAuthenticated();
@@ -29,10 +35,15 @@ export async function POST(request: Request) {
   const nome = data.nome?.trim();
   const setor = data.setor?.trim();
   const empresaFilial = data.empresaFilial?.trim();
+  const cpf = data.cpf?.trim();
   const telefone = data.telefone?.trim();
 
-  if (!nome || !setor || !empresaFilial || !telefone) {
+  if (!nome || !setor || !empresaFilial || !cpf || !telefone) {
     return NextResponse.json({ error: "Preencha todos os campos" }, { status: 400 });
+  }
+
+  if (!isValidCpf(cpf)) {
+    return NextResponse.json({ error: "CPF inválido" }, { status: 400 });
   }
 
   const phoneNorm = normalizePhone(telefone);
@@ -40,13 +51,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Telefone inválido" }, { status: 400 });
   }
 
-  const result = await insertParticipant({ nome, setor, empresaFilial, telefone });
+  const cpfFormatted = formatCpf(cpf);
+
+  const result = await insertParticipant({
+    nome,
+    setor,
+    empresaFilial,
+    cpf: cpfFormatted,
+    telefone,
+  });
   if (result.noEvent) {
     return NextResponse.json({ error: "Nenhuma confra ativa no sistema" }, { status: 503 });
   }
   if (result.duplicate) {
     return NextResponse.json(
-      { error: "Este telefone já está cadastrado. Procure a equipe na entrada se precisar corrigir." },
+      {
+        error:
+          "Este CPF já está cadastrado nesta confra. Cada pessoa só pode se cadastrar uma vez.",
+      },
       { status: 409 },
     );
   }

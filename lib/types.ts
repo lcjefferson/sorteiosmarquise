@@ -18,6 +18,7 @@ export type Participant = {
   nome: string;
   setor: string;
   empresaFilial: string;
+  cpf: string;
   telefone: string;
   createdAt: string;
 };

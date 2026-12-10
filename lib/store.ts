@@ -27,6 +27,10 @@ export type ActiveStoreView = {
 
 export {
   normalizePhone,
+  normalizeCpf,
+  isValidCpf,
+  formatCpf,
+  maskCpf,
   maskPhone,
   eligibleParticipants,
   sortPrizes,

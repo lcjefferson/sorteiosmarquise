@@ -5,7 +5,7 @@ const links = [
   {
     href: "/cadastro",
     title: "Cadastro na entrada",
-    desc: "Tablets — nome, setor, empresa/filial e telefone",
+    desc: "Tablets — CPF, nome, setor, empresa/filial e telefone",
     accent: "bg-marquise-orange",
   },
   {

@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import type { DisplayState, Participant, Prize, Store } from "./types";
-import { normalizePhone } from "./store-helpers";
+import { normalizeCpf, normalizePhone } from "./store-helpers";
 import { jsonGetActiveEvent, jsonMigrateLegacyStore } from "./events-json";
 import type { ActiveStoreView } from "./store";
 
@@ -68,7 +68,11 @@ export async function jsonInsertParticipant(
   input: Omit<Participant, "id" | "createdAt" | "eventId">,
 ): Promise<{ participant?: Participant; duplicate?: boolean }> {
   const store = await jsonReadFullStore();
+  const cpfNorm = normalizeCpf(input.cpf);
   const phoneNorm = normalizePhone(input.telefone);
+  if (store.participants.some((p) => p.eventId === eventId && normalizeCpf(p.cpf) === cpfNorm)) {
+    return { duplicate: true };
+  }
   if (
     store.participants.some(
       (p) => p.eventId === eventId && normalizePhone(p.telefone) === phoneNorm,

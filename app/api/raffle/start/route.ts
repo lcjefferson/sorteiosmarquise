@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCountdownSeconds, isAdminAuthenticated } from "@/lib/admin-auth";
-import { commitRaffleStart, pickRandomWinner, readActiveStore } from "@/lib/store";
+import { loadActiveViewAndSync } from "@/lib/display-sync";
+import { commitRaffleStart, pickRandomWinner } from "@/lib/store";
 
 export async function POST(request: Request) {
   const admin = await isAdminAuthenticated();
@@ -10,7 +11,7 @@ export async function POST(request: Request) {
   const prizeId = body.prizeId;
   if (!prizeId) return NextResponse.json({ error: "prizeId obrigatório" }, { status: 400 });
 
-  const view = await readActiveStore();
+  const view = await loadActiveViewAndSync();
   const prize = view.prizes.find((p) => p.id === prizeId);
   if (!prize) return NextResponse.json({ error: "Prêmio não encontrado" }, { status: 404 });
   if (prize.winnerId) {
