@@ -2,10 +2,11 @@ import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import { isPostgresStorage } from "./storage-mode";
+import type { UploadInput } from "./upload-input";
+import { mimeFromUpload } from "./upload-input";
 
 const UPLOAD_ROOT = path.resolve(process.cwd(), "data", "uploads");
 
-const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const MIME_BY_EXT: Record<string, string> = {
@@ -30,14 +31,6 @@ function extFromMime(mime: string): string {
   if (mime === "image/webp") return "webp";
   if (mime === "image/gif") return "gif";
   return "jpg";
-}
-
-function mimeFromFile(file: File): string | null {
-  const t = file.type.trim().toLowerCase();
-  if (ALLOWED.has(t)) return t;
-  const ext = path.extname(file.name).slice(1).toLowerCase();
-  const mime = MIME_BY_EXT[ext];
-  return mime && ALLOWED.has(mime) ? mime : null;
 }
 
 function bytesFromRow(raw: unknown): Uint8Array | null {
@@ -121,9 +114,9 @@ async function writeToDisk(eventId: string, kind: "logo" | "cover", filename: st
 export async function saveEventImage(
   eventId: string,
   kind: "logo" | "cover",
-  file: File,
+  file: UploadInput,
 ): Promise<string> {
-  const mime = mimeFromFile(file);
+  const mime = mimeFromUpload(file);
   if (!mime) {
     throw new Error("Formato não suportado. Use JPG, PNG ou WebP.");
   }

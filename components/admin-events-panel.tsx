@@ -13,8 +13,10 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
   const [msgError, setMsgError] = useState(false);
   const [busy, setBusy] = useState("");
   const [previewVersion, setPreviewVersion] = useState(0);
-  const [logoInputKey, setLogoInputKey] = useState(0);
-  const [coverInputKey, setCoverInputKey] = useState(0);
+  const [pendingLogo, setPendingLogo] = useState<File | null>(null);
+  const [pendingCover, setPendingCover] = useState<File | null>(null);
+  const [localLogoPreview, setLocalLogoPreview] = useState<string | null>(null);
+  const [localCoverPreview, setLocalCoverPreview] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/events");
@@ -33,6 +35,40 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    return () => {
+      if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
+      if (localCoverPreview) URL.revokeObjectURL(localCoverPreview);
+    };
+  }, [localLogoPreview, localCoverPreview]);
+
+  function clearLocalPreview(kind: "logo" | "cover") {
+    if (kind === "logo") {
+      if (localLogoPreview) URL.revokeObjectURL(localLogoPreview);
+      setLocalLogoPreview(null);
+      setPendingLogo(null);
+    } else {
+      if (localCoverPreview) URL.revokeObjectURL(localCoverPreview);
+      setLocalCoverPreview(null);
+      setPendingCover(null);
+    }
+  }
+
+  function pickFile(kind: "logo" | "cover", file: File) {
+    setMsgError(false);
+    clearLocalPreview(kind);
+    const url = URL.createObjectURL(file);
+    if (kind === "logo") {
+      setPendingLogo(file);
+      setLocalLogoPreview(url);
+      setMsg(`Logo "${file.name}" selecionado. Clique em Enviar logo.`);
+    } else {
+      setPendingCover(file);
+      setLocalCoverPreview(url);
+      setMsg(`Capa "${file.name}" selecionada. Clique em Enviar capa.`);
+    }
+  }
 
   async function createEvent(e: React.FormEvent) {
     e.preventDefault();
@@ -79,15 +115,15 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
     try {
       const fd = new FormData();
       fd.set("kind", kind);
-      fd.set("file", file);
+      fd.set("file", file, file.name);
       const res = await fetch(`/api/events/${editing.id}/upload`, {
         method: "POST",
         body: fd,
         credentials: "same-origin",
       });
-      let j: { error?: string; event?: ConfraEvent } = {};
+      let j: { error?: string; event?: ConfraEvent; url?: string } = {};
       try {
-        j = (await res.json()) as { error?: string; event?: ConfraEvent };
+        j = (await res.json()) as { error?: string; event?: ConfraEvent; url?: string };
       } catch {
         j = {};
       }
@@ -97,10 +133,13 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
         return;
       }
       if (j.event) setEditing(j.event);
+      clearLocalPreview(kind);
       setPreviewVersion(Date.now());
-      if (kind === "logo") setLogoInputKey((k) => k + 1);
-      else setCoverInputKey((k) => k + 1);
-      setMsg(kind === "logo" ? "Logo atualizado." : "Capa atualizada.");
+      setMsg(
+        kind === "logo"
+          ? `Logo salvo: ${j.url ?? j.event?.logoUrl ?? "ok"}`
+          : `Capa salva: ${j.url ?? j.event?.coverUrl ?? "ok"}`,
+      );
       await load();
       onChanged?.();
     } catch {
@@ -128,7 +167,8 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
     <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
       <h2 className="text-lg font-semibold">Confras e identidade visual</h2>
       <p className="mt-1 text-sm text-white/55">
-        Crie uma confra por ano, envie logo e capa, e ative a que está acontecendo agora.
+        Escolha a imagem e clique em <strong className="font-medium text-white/80">Enviar logo</strong> ou{" "}
+        <strong className="font-medium text-white/80">Enviar capa</strong>. Só o nome do arquivo não salva.
       </p>
       {msg ? (
         <p className={`mt-3 text-sm ${msgError ? "text-red-300" : "text-marquise-gold-light"}`}>{msg}</p>
@@ -180,78 +220,115 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
       </ul>
 
       {editing ? (
-        <form onSubmit={saveTexts} className="mt-8 border-t border-white/10 pt-6">
+        <div className="mt-8 border-t border-white/10 pt-6">
           <h3 className="font-medium">Editando: {editing.nome} {editing.ano}</h3>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm text-white/70">
-              Nome do evento
-              <input className={`${input} mt-1`} value={editing.nome} onChange={(e) => setEditing({ ...editing, nome: e.target.value })} />
-            </label>
-            <label className="text-sm text-white/70">
-              Subtítulo (ex.: Sorteios)
-              <input className={`${input} mt-1`} value={editing.subtitulo} onChange={(e) => setEditing({ ...editing, subtitulo: e.target.value })} />
-            </label>
-            <label className="text-sm text-white/70">
-              Ano
-              <input type="number" className={`${input} mt-1`} value={editing.ano} onChange={(e) => setEditing({ ...editing, ano: Number(e.target.value) })} />
-            </label>
-            <label className="text-sm text-white/70">
-              Empresa / grupo
-              <input className={`${input} mt-1`} value={editing.empresa} onChange={(e) => setEditing({ ...editing, empresa: e.target.value })} />
-            </label>
-          </div>
+          <form onSubmit={saveTexts} className="mt-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="text-sm text-white/70">
+                Nome do evento
+                <input className={`${input} mt-1`} value={editing.nome} onChange={(e) => setEditing({ ...editing, nome: e.target.value })} />
+              </label>
+              <label className="text-sm text-white/70">
+                Subtítulo (ex.: Sorteios)
+                <input className={`${input} mt-1`} value={editing.subtitulo} onChange={(e) => setEditing({ ...editing, subtitulo: e.target.value })} />
+              </label>
+              <label className="text-sm text-white/70">
+                Ano
+                <input type="number" className={`${input} mt-1`} value={editing.ano} onChange={(e) => setEditing({ ...editing, ano: Number(e.target.value) })} />
+              </label>
+              <label className="text-sm text-white/70">
+                Empresa / grupo
+                <input className={`${input} mt-1`} value={editing.empresa} onChange={(e) => setEditing({ ...editing, empresa: e.target.value })} />
+              </label>
+            </div>
+
+            <button type="submit" disabled={busy === "save"} className="mt-4 rounded-xl bg-marquise-gold px-4 py-2 text-sm font-semibold text-marquise-dark">
+              Salvar textos
+            </button>
+          </form>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-white/10 p-3">
               <p className="text-xs text-white/50">Logo</p>
-              <BrandImage
-                src={editing.logoUrl}
-                alt="Logo"
-                fallback="logo"
-                cacheBust={previewVersion || undefined}
-                className="mt-2 h-14 max-w-full object-contain"
-              />
-              {busy === "logo" ? <p className="mt-1 text-xs text-white/50">Enviando…</p> : null}
+              <div className="mt-2 rounded-lg bg-white/95 p-3">
+                {localLogoPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={localLogoPreview} alt="Prévia do logo" className="mx-auto h-14 max-w-full object-contain" />
+                ) : (
+                  <BrandImage
+                    src={editing.logoUrl}
+                    alt="Logo"
+                    fallback="logo"
+                    cacheBust={previewVersion || undefined}
+                    className="mx-auto h-14 max-w-full object-contain"
+                  />
+                )}
+              </div>
+              <p className="mt-2 break-all text-[10px] text-white/40">Salvo: {editing.logoUrl}</p>
               <input
-                key={logoInputKey}
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                className="mt-2 text-xs"
+                className="mt-2 w-full text-xs"
                 disabled={busy === "logo"}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) void upload("logo", f);
+                  if (f) pickFile("logo", f);
+                  e.target.value = "";
                 }}
               />
+              <button
+                type="button"
+                disabled={!pendingLogo || busy === "logo"}
+                className="mt-2 w-full rounded-lg bg-marquise-orange px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
+                onClick={() => {
+                  if (pendingLogo) void upload("logo", pendingLogo);
+                }}
+              >
+                {busy === "logo" ? "Enviando…" : "Enviar logo"}
+              </button>
             </div>
+
             <div className="rounded-xl border border-white/10 p-3">
               <p className="text-xs text-white/50">Capa / arte</p>
-              <BrandImage
-                src={editing.coverUrl}
-                alt="Capa"
-                fallback="cover"
-                cacheBust={previewVersion || undefined}
-                className="mt-2 h-20 w-full rounded-lg object-cover"
-              />
-              {busy === "cover" ? <p className="mt-1 text-xs text-white/50">Enviando…</p> : null}
+              <div className="mt-2 overflow-hidden rounded-lg">
+                {localCoverPreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={localCoverPreview} alt="Prévia da capa" className="h-20 w-full object-cover" />
+                ) : (
+                  <BrandImage
+                    src={editing.coverUrl}
+                    alt="Capa"
+                    fallback="cover"
+                    cacheBust={previewVersion || undefined}
+                    className="h-20 w-full object-cover"
+                  />
+                )}
+              </div>
+              <p className="mt-2 break-all text-[10px] text-white/40">Salvo: {editing.coverUrl}</p>
               <input
-                key={coverInputKey}
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                className="mt-2 text-xs"
+                className="mt-2 w-full text-xs"
                 disabled={busy === "cover"}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) void upload("cover", f);
+                  if (f) pickFile("cover", f);
+                  e.target.value = "";
                 }}
               />
+              <button
+                type="button"
+                disabled={!pendingCover || busy === "cover"}
+                className="mt-2 w-full rounded-lg bg-marquise-orange px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
+                onClick={() => {
+                  if (pendingCover) void upload("cover", pendingCover);
+                }}
+              >
+                {busy === "cover" ? "Enviando…" : "Enviar capa"}
+              </button>
             </div>
           </div>
-
-          <button type="submit" disabled={busy === "save"} className="mt-4 rounded-xl bg-marquise-gold px-4 py-2 text-sm font-semibold text-marquise-dark">
-            Salvar textos
-          </button>
-        </form>
+        </div>
       ) : null}
     </section>
   );
