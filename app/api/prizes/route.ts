@@ -39,7 +39,7 @@ export async function DELETE(request: Request) {
     if (result.reason === "not_found") {
       return NextResponse.json({ error: "Prêmio não encontrado" }, { status: 404 });
     }
-    return NextResponse.json({ error: "Não é possível excluir prêmio já sorteado" }, { status: 400 });
+    return NextResponse.json({ error: "Não foi possível excluir" }, { status: 400 });
   }
   return NextResponse.json({ ok: true });
 }

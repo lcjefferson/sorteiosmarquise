@@ -108,11 +108,14 @@ export default function CadastroPage() {
           />
         </label>
         <label className="flex flex-col gap-1 text-sm text-white/70">
-          Empresa / filial
+          Empresa
           <input
+            type="text"
             className={inputClass}
             value={empresaFilial}
             onChange={(e) => setEmpresaFilial(e.target.value)}
+            placeholder="Ex.: Marquise Transportes — Curitiba"
+            autoComplete="organization"
             required
           />
         </label>

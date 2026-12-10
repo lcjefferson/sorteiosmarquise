@@ -2,6 +2,7 @@ import type { ConfraEvent, DisplayState, Participant, Prize } from "./types";
 import { getStorageMode, isPostgresStorage } from "./storage-mode";
 import {
   jsonCommitRaffleStart,
+  jsonDeleteParticipant,
   jsonDeletePrize,
   jsonInsertParticipant,
   jsonInsertPrize,
@@ -10,6 +11,7 @@ import {
 } from "./store-json";
 import {
   pgCommitRaffleStart,
+  pgDeleteParticipant,
   pgDeletePrize,
   pgInsertParticipant,
   pgInsertPrize,
@@ -81,6 +83,14 @@ export async function deletePrize(id: string): Promise<{ ok: boolean; reason?: s
   return withDb(async () => {
     const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
     const del = isPostgresStorage() ? pgDeletePrize : jsonDeletePrize;
+    return del(view.event.id, id);
+  });
+}
+
+export async function deleteParticipant(id: string): Promise<{ ok: boolean; reason?: string }> {
+  return withDb(async () => {
+    const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
+    const del = isPostgresStorage() ? pgDeleteParticipant : jsonDeleteParticipant;
     return del(view.event.id, id);
   });
 }

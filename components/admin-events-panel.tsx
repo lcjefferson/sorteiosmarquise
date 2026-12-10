@@ -238,8 +238,14 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
                 <input type="number" className={`${input} mt-1`} value={editing.ano} onChange={(e) => setEditing({ ...editing, ano: Number(e.target.value) })} />
               </label>
               <label className="text-sm text-white/70">
-                Empresa / grupo
-                <input className={`${input} mt-1`} value={editing.empresa} onChange={(e) => setEditing({ ...editing, empresa: e.target.value })} />
+                Empresa
+                <input
+                  type="text"
+                  className={`${input} mt-1`}
+                  value={editing.empresa}
+                  onChange={(e) => setEditing({ ...editing, empresa: e.target.value })}
+                  placeholder="Nome exibido no telão e materiais"
+                />
               </label>
             </div>
 

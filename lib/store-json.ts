@@ -104,6 +104,17 @@ export async function jsonInsertPrize(
   return prize;
 }
 
+function jsonIdleDisplay(eventId: string): DisplayState {
+  return {
+    eventId,
+    phase: "idle",
+    prizeId: null,
+    winnerId: null,
+    countdownEndsAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export async function jsonDeletePrize(
   eventId: string,
   id: string,
@@ -111,8 +122,37 @@ export async function jsonDeletePrize(
   const store = await jsonReadFullStore();
   const prize = store.prizes.find((p) => p.id === id && p.eventId === eventId);
   if (!prize) return { ok: false, reason: "not_found" };
-  if (prize.winnerId) return { ok: false, reason: "drawn" };
+  const display = store.displays[eventId];
+  const resetDisplay =
+    display &&
+    (display.prizeId === id ||
+      (prize.winnerId && display.winnerId === prize.winnerId));
   store.prizes = store.prizes.filter((p) => !(p.id === id && p.eventId === eventId));
+  if (resetDisplay) store.displays[eventId] = jsonIdleDisplay(eventId);
+  await jsonWriteFullStore(store);
+  return { ok: true };
+}
+
+export async function jsonDeleteParticipant(
+  eventId: string,
+  id: string,
+): Promise<{ ok: boolean; reason?: string }> {
+  const store = await jsonReadFullStore();
+  const participant = store.participants.find((p) => p.id === id && p.eventId === eventId);
+  if (!participant) return { ok: false, reason: "not_found" };
+  for (const prize of store.prizes) {
+    if (prize.eventId === eventId && prize.winnerId === id) {
+      prize.winnerId = undefined;
+      prize.drawnAt = undefined;
+    }
+  }
+  const display = store.displays[eventId];
+  if (display?.winnerId === id) {
+    store.displays[eventId] = jsonIdleDisplay(eventId);
+  }
+  store.participants = store.participants.filter(
+    (p) => !(p.id === id && p.eventId === eventId),
+  );
   await jsonWriteFullStore(store);
   return { ok: true };
 }

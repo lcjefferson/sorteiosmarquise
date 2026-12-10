@@ -92,9 +92,22 @@ export default function AdminPage() {
     await loadData();
   }
 
-  async function removePrize(id: string) {
-    if (!confirm("Excluir este prêmio?")) return;
-    await fetch(`/api/prizes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+  async function removePrize(id: string, drawn: boolean) {
+    const msg = drawn
+      ? "Este prêmio já foi sorteado. Excluir apaga o histórico deste prêmio e libera o ganhador para outro sorteio. Continuar?"
+      : "Excluir este prêmio?";
+    if (!confirm(msg)) return;
+    const res = await fetch(`/api/prizes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const j = (await res.json()) as { error?: string };
+    if (!res.ok) alert(j.error ?? "Erro ao excluir prêmio");
+    await loadData();
+  }
+
+  async function removeParticipant(id: string, nome: string) {
+    if (!confirm(`Excluir o cadastro de ${nome}? Esta pessoa deixa de participar dos sorteios.`)) return;
+    const res = await fetch(`/api/participants?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const j = (await res.json()) as { error?: string };
+    if (!res.ok) alert(j.error ?? "Erro ao excluir participante");
     await loadData();
   }
 
@@ -269,28 +282,26 @@ export default function AdminPage() {
               </div>
               <div className="flex gap-2">
                 {!p.winnerId ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={
-                        busy === p.id ||
-                        display.phase === "countdown" ||
-                        display.phase === "winner"
-                      }
-                      onClick={() => void startRaffle(p.id)}
-                      className="rounded-lg bg-marquise-gold px-3 py-2 text-sm font-semibold text-marquise-dark disabled:opacity-50"
-                    >
-                      Sortear
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removePrize(p.id)}
-                      className="rounded-lg border border-white/15 px-3 py-2 text-sm text-white/60"
-                    >
-                      Excluir
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    disabled={
+                      busy === p.id ||
+                      display.phase === "countdown" ||
+                      display.phase === "winner"
+                    }
+                    onClick={() => void startRaffle(p.id)}
+                    className="rounded-lg bg-marquise-gold px-3 py-2 text-sm font-semibold text-marquise-dark disabled:opacity-50"
+                  >
+                    Sortear
+                  </button>
                 ) : null}
+                <button
+                  type="button"
+                  onClick={() => void removePrize(p.id, Boolean(p.winnerId))}
+                  className="rounded-lg border border-white/15 px-3 py-2 text-sm text-white/60"
+                >
+                  Excluir
+                </button>
               </div>
             </li>
           ))}
@@ -320,6 +331,7 @@ export default function AdminPage() {
                 <th className="p-2">Setor</th>
                 <th className="p-2">Empresa</th>
                 <th className="p-2">Telefone</th>
+                <th className="p-2 w-24" />
               </tr>
             </thead>
             <tbody>
@@ -330,6 +342,15 @@ export default function AdminPage() {
                   <td className="p-2">{p.setor}</td>
                   <td className="p-2">{p.empresaFilial}</td>
                   <td className="p-2 whitespace-nowrap">{p.telefone}</td>
+                  <td className="p-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void removeParticipant(p.id, p.nome)}
+                      className="rounded-lg border border-white/15 px-2 py-1 text-xs text-white/60"
+                    >
+                      Excluir
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

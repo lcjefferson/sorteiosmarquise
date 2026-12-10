@@ -195,14 +195,63 @@ export async function pgInsertPrize(
   return { id, eventId, nome, descricao, ordem };
 }
 
+function pgIdleDisplay(eventId: string): DisplayState {
+  return {
+    eventId,
+    phase: "idle",
+    prizeId: null,
+    winnerId: null,
+    countdownEndsAt: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export async function pgDeletePrize(eventId: string, id: string): Promise<{ ok: boolean; reason?: string }> {
   const sql = getSql();
   const rows = await sql<{ winner_id: string | null }[]>`
     select winner_id from prizes where id = ${id} and event_id = ${eventId}
   `;
   if (rows.length === 0) return { ok: false, reason: "not_found" };
-  if (rows[0].winner_id) return { ok: false, reason: "drawn" };
+  const winnerId = rows[0].winner_id;
+  const displayRows = await sql<DisplayRow[]>`
+    select event_id, phase, prize_id, winner_id, countdown_ends_at, updated_at
+    from display_state where event_id = ${eventId}
+  `;
+  const display = displayRows[0] ? mapDisplay(displayRows[0]) : null;
+  const resetDisplay =
+    display &&
+    (display.prizeId === id || (winnerId && display.winnerId === winnerId));
   await sql`delete from prizes where id = ${id} and event_id = ${eventId}`;
+  if (resetDisplay) await pgSaveDisplay(pgIdleDisplay(eventId));
+  return { ok: true };
+}
+
+export async function pgDeleteParticipant(
+  eventId: string,
+  id: string,
+): Promise<{ ok: boolean; reason?: string }> {
+  const sql = getSql();
+  const rows = await sql<{ id: string }[]>`
+    select id from participants where id = ${id} and event_id = ${eventId}
+  `;
+  if (rows.length === 0) return { ok: false, reason: "not_found" };
+  await sql`
+    update prizes
+    set winner_id = null, drawn_at = null
+    where event_id = ${eventId} and winner_id = ${id}
+  `;
+  const displayRows = await sql<DisplayRow[]>`
+    select event_id, phase, prize_id, winner_id, countdown_ends_at, updated_at
+    from display_state where event_id = ${eventId}
+  `;
+  const display = displayRows[0] ? mapDisplay(displayRows[0]) : null;
+  if (display?.winnerId === id) {
+    await pgSaveDisplay(pgIdleDisplay(eventId));
+  }
+  const deleted = await sql<{ id: string }[]>`
+    delete from participants where id = ${id} and event_id = ${eventId} returning id
+  `;
+  if (deleted.length === 0) return { ok: false, reason: "not_found" };
   return { ok: true };
 }
 

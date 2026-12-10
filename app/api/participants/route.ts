@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
+  deleteParticipant,
   formatCpf,
   insertParticipant,
   isValidCpf,
@@ -75,4 +76,22 @@ export async function POST(request: Request) {
 
   const participant = result.participant!;
   return NextResponse.json({ ok: true, participant: { id: participant.id, nome: participant.nome } });
+}
+
+export async function DELETE(request: Request) {
+  const admin = await isAdminAuthenticated();
+  if (!admin) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
+
+  const result = await deleteParticipant(id);
+  if (!result.ok) {
+    if (result.reason === "not_found") {
+      return NextResponse.json({ error: "Participante não encontrado" }, { status: 404 });
+    }
+    return NextResponse.json({ error: "Não foi possível excluir" }, { status: 400 });
+  }
+  return NextResponse.json({ ok: true });
 }
