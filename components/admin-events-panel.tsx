@@ -177,7 +177,7 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-white/10 p-3">
               <p className="text-xs text-white/50">Logo</p>
-              <BrandImage src={editing.logoUrl} alt="Logo" className="mt-2 h-14 object-contain" />
+              <BrandImage src={editing.logoUrl} alt="Logo" fallback="logo" className="mt-2 h-14 object-contain" />
               <input
                 type="file"
                 accept="image/*"
@@ -191,7 +191,7 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
             </div>
             <div className="rounded-xl border border-white/10 p-3">
               <p className="text-xs text-white/50">Capa / arte</p>
-              <BrandImage src={editing.coverUrl} alt="Capa" className="mt-2 h-20 w-full object-cover rounded-lg" />
+              <BrandImage src={editing.coverUrl} alt="Capa" fallback="cover" className="mt-2 h-20 w-full object-cover rounded-lg" />
               <input
                 type="file"
                 accept="image/*"

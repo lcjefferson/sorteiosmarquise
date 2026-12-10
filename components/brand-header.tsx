@@ -21,6 +21,7 @@ export function BrandHeader({ compact, showCapa, branding: brandingProp }: Props
           <BrandImage
             src={b.coverUrl}
             alt={b.tituloLinha}
+            fallback="cover"
             className="h-28 w-full object-cover opacity-90 sm:h-36"
             priority
           />
@@ -33,6 +34,7 @@ export function BrandHeader({ compact, showCapa, branding: brandingProp }: Props
         <BrandImage
           src={b.logoUrl}
           alt={b.empresa}
+          fallback="logo"
           className="h-10 w-auto max-w-[45%] object-contain sm:h-12"
           priority
         />

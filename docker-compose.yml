@@ -22,9 +22,12 @@ services:
       DATABASE_URL: postgres://sorteio:sorteio@db:5432/sorteio
       ADMIN_PIN: "2026"
       COUNTDOWN_SECONDS: "10"
+    volumes:
+      - uploads:/app/data/uploads
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   pgdata:
+  uploads:

@@ -45,5 +45,14 @@ create table if not exists display_state (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists event_images (
+  event_id uuid not null references events (id) on delete cascade,
+  kind text not null,
+  filename text not null,
+  mime text not null,
+  bytes bytea not null,
+  primary key (event_id, kind, filename)
+);
+
 create index if not exists idx_prizes_event_ordem on prizes (event_id, ordem);
 create index if not exists idx_participants_event_created on participants (event_id, created_at desc);

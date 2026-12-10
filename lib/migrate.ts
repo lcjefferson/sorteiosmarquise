@@ -1,4 +1,4 @@
-import { readdir, readFile } from "fs/promises";
+import { readFile } from "fs/promises";
 import path from "path";
 import { getSql } from "./db";
 

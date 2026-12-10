@@ -1,14 +1,7 @@
-import { readFile } from "fs/promises";
 import { NextResponse } from "next/server";
-import { resolveUploadPath } from "@/lib/uploads";
+import { readEventImage } from "@/lib/uploads";
 
-const MIME: Record<string, string> = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-  gif: "image/gif",
-};
+export const runtime = "nodejs";
 
 export async function GET(
   _request: Request,
@@ -19,17 +12,16 @@ export async function GET(
     return NextResponse.json({ error: "Inválido" }, { status: 400 });
   }
 
-  try {
-    const filePath = resolveUploadPath(eventId, kind, filename);
-    const buffer = await readFile(filePath);
-    const ext = filename.split(".").pop()?.toLowerCase() ?? "jpg";
-    return new NextResponse(buffer, {
-      headers: {
-        "Content-Type": MIME[ext] ?? "application/octet-stream",
-        "Cache-Control": "public, max-age=86400",
-      },
-    });
-  } catch {
+  const image = await readEventImage(eventId, kind, filename);
+  if (!image) {
     return NextResponse.json({ error: "Não encontrado" }, { status: 404 });
   }
+
+  const body = new Uint8Array(image.bytes);
+  return new NextResponse(new Blob([body as BlobPart], { type: image.mime }), {
+    headers: {
+      "Content-Type": image.mime,
+      "Cache-Control": "public, max-age=86400",
+    },
+  });
 }

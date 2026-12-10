@@ -13,6 +13,7 @@ export default function TelaoPage() {
         <BrandImage
           src={b.coverUrl}
           alt=""
+          fallback="cover"
           className="absolute inset-0 h-full w-full object-cover opacity-25"
           priority
         />
@@ -20,7 +21,13 @@ export default function TelaoPage() {
       </div>
 
       <header className="relative z-10 flex items-center justify-between px-8 py-6 sm:px-14">
-        <BrandImage src={b.logoUrl} alt={b.empresa} className="h-14 w-auto max-h-16 object-contain sm:h-16" priority />
+        <BrandImage
+          src={b.logoUrl}
+          alt={b.empresa}
+          fallback="logo"
+          className="h-14 w-auto max-h-16 object-contain sm:h-16"
+          priority
+        />
         <div className="text-right text-sm sm:text-base">
           <p className="uppercase tracking-widest text-marquise-gold-light/80">{b.tituloLinha}</p>
           <p className="text-white/60">
