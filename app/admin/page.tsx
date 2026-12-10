@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/brand-header";
 import { AdminEventsPanel } from "@/components/admin-events-panel";
 import type { Participant, Prize } from "@/lib/types";
@@ -18,6 +18,12 @@ export default function AdminPage() {
   const [busy, setBusy] = useState("");
   const [storageWarning, setStorageWarning] = useState("");
   const { data: display } = useDisplayStream();
+
+  const participantById = useMemo(() => {
+    const map = new Map<string, Participant>();
+    for (const p of participants) map.set(p.id, p);
+    return map;
+  }, [participants]);
 
   const loadData = useCallback(async () => {
     const [pRes, prRes] = await Promise.all([
@@ -108,6 +114,27 @@ export default function AdminPage() {
     const res = await fetch(`/api/participants?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     const j = (await res.json()) as { error?: string };
     if (!res.ok) alert(j.error ?? "Erro ao excluir participante");
+    await loadData();
+  }
+
+  async function clearAllParticipants() {
+    if (participants.length === 0) return;
+    const n = participants.length;
+    if (
+      !confirm(
+        `Apagar todos os ${n} cadastros desta confra?\n\nOs ganhadores nos prêmios serão limpos, o telão volta para aguardando e os dados não podem ser recuperados.`,
+      )
+    ) {
+      return;
+    }
+    setBusy("clear-all");
+    const res = await fetch("/api/participants?all=true", { method: "DELETE" });
+    const j = (await res.json()) as { error?: string; deleted?: number };
+    setBusy("");
+    if (!res.ok) {
+      alert(j.error ?? "Erro ao limpar cadastros");
+      return;
+    }
     await loadData();
   }
 
@@ -279,6 +306,11 @@ export default function AdminPage() {
                   ) : null}
                 </p>
                 {p.descricao ? <p className="text-sm text-white/55">{p.descricao}</p> : null}
+                {p.winnerId ? (
+                  <p className="mt-1 text-sm font-medium text-emerald-300">
+                    Ganhador: {participantById.get(p.winnerId)?.nome ?? "Cadastro removido"}
+                  </p>
+                ) : null}
               </div>
               <div className="flex gap-2">
                 {!p.winnerId ? (
@@ -314,13 +346,23 @@ export default function AdminPage() {
       <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Participantes ({participants.length})</h2>
-          <button
-            type="button"
-            onClick={exportCsv}
-            className="rounded-lg border border-white/15 px-3 py-2 text-sm"
-          >
-            Exportar CSV
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="rounded-lg border border-white/15 px-3 py-2 text-sm"
+            >
+              Exportar CSV
+            </button>
+            <button
+              type="button"
+              disabled={participants.length === 0 || busy === "clear-all"}
+              onClick={() => void clearAllParticipants()}
+              className="rounded-lg border border-red-400/40 px-3 py-2 text-sm text-red-200 disabled:opacity-50"
+            >
+              Limpar todos
+            </button>
+          </div>
         </div>
         <div className="mt-4 max-h-96 overflow-auto rounded-xl border border-white/10">
           <table className="w-full text-left text-sm">

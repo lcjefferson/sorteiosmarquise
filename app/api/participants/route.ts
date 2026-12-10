@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
+  deleteAllParticipants,
   deleteParticipant,
   formatCpf,
   insertParticipant,
@@ -83,6 +84,12 @@ export async function DELETE(request: Request) {
   if (!admin) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const { searchParams } = new URL(request.url);
+  const clearAll = searchParams.get("all") === "true" || searchParams.get("all") === "1";
+  if (clearAll) {
+    const result = await deleteAllParticipants();
+    return NextResponse.json({ ok: true, deleted: result.deleted });
+  }
+
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "id obrigatório" }, { status: 400 });
 

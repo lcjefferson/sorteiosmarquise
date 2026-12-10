@@ -157,6 +157,23 @@ export async function jsonDeleteParticipant(
   return { ok: true };
 }
 
+export async function jsonDeleteAllParticipants(
+  eventId: string,
+): Promise<{ ok: boolean; deleted: number }> {
+  const store = await jsonReadFullStore();
+  const deleted = store.participants.filter((p) => p.eventId === eventId).length;
+  for (const prize of store.prizes) {
+    if (prize.eventId === eventId) {
+      prize.winnerId = undefined;
+      prize.drawnAt = undefined;
+    }
+  }
+  store.participants = store.participants.filter((p) => p.eventId !== eventId);
+  store.displays[eventId] = jsonIdleDisplay(eventId);
+  await jsonWriteFullStore(store);
+  return { ok: true, deleted };
+}
+
 export async function jsonCommitRaffleStart(
   prizeId: string,
   display: DisplayState,

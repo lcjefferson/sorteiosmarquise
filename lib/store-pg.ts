@@ -255,6 +255,24 @@ export async function pgDeleteParticipant(
   return { ok: true };
 }
 
+export async function pgDeleteAllParticipants(
+  eventId: string,
+): Promise<{ ok: boolean; deleted: number }> {
+  const sql = getSql();
+  const countRows = await sql<{ count: string }[]>`
+    select count(*)::text as count from participants where event_id = ${eventId}
+  `;
+  const deleted = parseInt(countRows[0]?.count ?? "0", 10);
+  await sql`
+    update prizes
+    set winner_id = null, drawn_at = null
+    where event_id = ${eventId}
+  `;
+  await sql`delete from participants where event_id = ${eventId}`;
+  await pgSaveDisplay(pgIdleDisplay(eventId));
+  return { ok: true, deleted };
+}
+
 export async function pgCommitRaffleStart(
   prizeId: string,
   display: DisplayState,
