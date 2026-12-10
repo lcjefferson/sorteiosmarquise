@@ -4,7 +4,7 @@ import { BrandImage } from "@/components/brand-image";
 import { useDisplayStream } from "@/hooks/use-display-stream";
 
 export default function TelaoPage() {
-  const { data, connected } = useDisplayStream();
+  const { data } = useDisplayStream();
   const b = data.branding;
 
   return (
@@ -30,9 +30,6 @@ export default function TelaoPage() {
         />
         <div className="text-right text-sm sm:text-base">
           <p className="uppercase tracking-widest text-marquise-gold-light/80">{b.tituloLinha}</p>
-          <p className="text-white/60">
-            {connected ? `${data.participantCount} cadastros · ${data.eligibleCount} elegíveis` : "Conectando…"}
-          </p>
         </div>
       </header>
 
