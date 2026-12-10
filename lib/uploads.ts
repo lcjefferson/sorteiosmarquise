@@ -33,10 +33,25 @@ function extFromMime(mime: string): string {
 }
 
 function mimeFromFile(file: File): string | null {
-  if (ALLOWED.has(file.type)) return file.type;
+  const t = file.type.trim().toLowerCase();
+  if (ALLOWED.has(t)) return t;
   const ext = path.extname(file.name).slice(1).toLowerCase();
   const mime = MIME_BY_EXT[ext];
   return mime && ALLOWED.has(mime) ? mime : null;
+}
+
+function bytesFromRow(raw: unknown): Uint8Array | null {
+  if (raw == null) return null;
+  if (raw instanceof Uint8Array) return new Uint8Array(raw);
+  if (Buffer.isBuffer(raw)) return new Uint8Array(raw);
+  if (typeof raw === "string") {
+    if (raw.startsWith("\\x")) {
+      return new Uint8Array(Buffer.from(raw.slice(2), "hex"));
+    }
+    return new Uint8Array(Buffer.from(raw, "base64"));
+  }
+  if (Array.isArray(raw)) return new Uint8Array(raw);
+  return null;
 }
 
 export function resolveUploadPath(eventId: string, kind: string, filename: string): string {
@@ -78,17 +93,28 @@ async function readFromPostgres(
   try {
     const { getSql } = await import("./db");
     const sql = getSql();
-    const rows = await sql<{ mime: string; bytes: Uint8Array | Buffer }[]>`
+    const rows = await sql<{ mime: string; bytes: unknown }[]>`
       select mime, bytes from event_images
       where event_id = ${eventId}::uuid and kind = ${kind} and filename = ${filename}
       limit 1
     `;
     const row = rows[0];
     if (!row) return null;
-    const bytes = row.bytes instanceof Uint8Array ? row.bytes : new Uint8Array(row.bytes);
+    const bytes = bytesFromRow(row.bytes);
+    if (!bytes || bytes.length === 0) return null;
     return { mime: row.mime, bytes };
   } catch {
     return null;
+  }
+}
+
+async function writeToDisk(eventId: string, kind: "logo" | "cover", filename: string, buffer: Buffer) {
+  try {
+    const dest = resolveUploadPath(eventId, kind, filename);
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.writeFile(dest, buffer);
+  } catch {
+    /* Em produção o Postgres é a fonte da verdade. */
   }
 }
 
@@ -99,24 +125,30 @@ export async function saveEventImage(
 ): Promise<string> {
   const mime = mimeFromFile(file);
   if (!mime) {
-    throw new Error("Formato de imagem não suportado (use JPG, PNG ou WebP)");
+    throw new Error("Formato não suportado. Use JPG, PNG ou WebP.");
   }
   if (file.size > MAX_BYTES) throw new Error("Imagem muito grande (máx. 8 MB)");
 
   const ext = extFromMime(mime);
   const filename = `${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
-  const dest = resolveUploadPath(eventId, kind, filename);
-
-  await fs.mkdir(path.dirname(dest), { recursive: true });
-  await fs.writeFile(dest, buffer);
 
   if (isPostgresStorage()) {
     const { ensureDbReady } = await import("./ensure-db");
     await ensureDbReady();
-    await persistToPostgres(eventId, kind, filename, mime, buffer);
+    try {
+      await persistToPostgres(eventId, kind, filename, mime, buffer);
+    } catch (err: unknown) {
+      const detail = err instanceof Error ? err.message : "erro no banco";
+      throw new Error(`Não foi possível salvar a imagem no servidor (${detail})`);
+    }
+  } else {
+    const dest = resolveUploadPath(eventId, kind, filename);
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.writeFile(dest, buffer);
   }
 
+  await writeToDisk(eventId, kind, filename, buffer);
   return mediaUrl(eventId, kind, filename);
 }
 
@@ -128,13 +160,16 @@ export async function readEventImage(
   const ext = filename.split(".").pop()?.toLowerCase() ?? "jpg";
   const fallbackMime = MIME_BY_EXT[ext] ?? "application/octet-stream";
 
+  if (isPostgresStorage()) {
+    const fromDb = await readFromPostgres(eventId, kind, filename);
+    if (fromDb) return fromDb;
+  }
+
   try {
     const filePath = resolveUploadPath(eventId, kind, filename);
     const buffer = await fs.readFile(filePath);
     return { bytes: new Uint8Array(buffer), mime: fallbackMime };
   } catch {
-    /* tenta o Postgres (sobrevive redeploy sem volume) */
+    return readFromPostgres(eventId, kind, filename);
   }
-
-  return readFromPostgres(eventId, kind, filename);
 }

@@ -3,6 +3,8 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { updateEvent } from "@/lib/events";
 import { saveEventImage } from "@/lib/uploads";
 
+export const runtime = "nodejs";
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },

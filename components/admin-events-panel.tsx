@@ -10,7 +10,11 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
   const [newNome, setNewNome] = useState("");
   const [newAno, setNewAno] = useState(new Date().getFullYear());
   const [msg, setMsg] = useState("");
+  const [msgError, setMsgError] = useState(false);
   const [busy, setBusy] = useState("");
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [logoInputKey, setLogoInputKey] = useState(0);
+  const [coverInputKey, setCoverInputKey] = useState(0);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/events");
@@ -69,21 +73,42 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
 
   async function upload(kind: "logo" | "cover", file: File) {
     if (!editing) return;
+    setMsgError(false);
     setBusy(kind);
-    const fd = new FormData();
-    fd.set("kind", kind);
-    fd.set("file", file);
-    const res = await fetch(`/api/events/${editing.id}/upload`, { method: "POST", body: fd });
-    const j = (await res.json()) as { error?: string; event?: ConfraEvent };
-    setBusy("");
-    if (!res.ok) {
-      setMsg(j.error ?? "Erro no upload");
-      return;
+    setMsg(kind === "logo" ? "Enviando logo…" : "Enviando capa…");
+    try {
+      const fd = new FormData();
+      fd.set("kind", kind);
+      fd.set("file", file);
+      const res = await fetch(`/api/events/${editing.id}/upload`, {
+        method: "POST",
+        body: fd,
+        credentials: "same-origin",
+      });
+      let j: { error?: string; event?: ConfraEvent } = {};
+      try {
+        j = (await res.json()) as { error?: string; event?: ConfraEvent };
+      } catch {
+        j = {};
+      }
+      if (!res.ok) {
+        setMsgError(true);
+        setMsg(j.error ?? `Erro no upload (HTTP ${res.status})`);
+        return;
+      }
+      if (j.event) setEditing(j.event);
+      setPreviewVersion(Date.now());
+      if (kind === "logo") setLogoInputKey((k) => k + 1);
+      else setCoverInputKey((k) => k + 1);
+      setMsg(kind === "logo" ? "Logo atualizado." : "Capa atualizada.");
+      await load();
+      onChanged?.();
+    } catch {
+      setMsgError(true);
+      setMsg("Falha de rede ao enviar a imagem. Tente de novo.");
+    } finally {
+      setBusy("");
     }
-    if (j.event) setEditing(j.event);
-    setMsg(kind === "logo" ? "Logo atualizado." : "Capa atualizada.");
-    await load();
-    onChanged?.();
   }
 
   async function activate(id: string) {
@@ -105,7 +130,9 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
       <p className="mt-1 text-sm text-white/55">
         Crie uma confra por ano, envie logo e capa, e ative a que está acontecendo agora.
       </p>
-      {msg ? <p className="mt-3 text-sm text-marquise-gold-light">{msg}</p> : null}
+      {msg ? (
+        <p className={`mt-3 text-sm ${msgError ? "text-red-300" : "text-marquise-gold-light"}`}>{msg}</p>
+      ) : null}
 
       <form onSubmit={createEvent} className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
         <label className="flex-1 text-sm text-white/70">
@@ -177,10 +204,18 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-white/10 p-3">
               <p className="text-xs text-white/50">Logo</p>
-              <BrandImage src={editing.logoUrl} alt="Logo" fallback="logo" className="mt-2 h-14 object-contain" />
+              <BrandImage
+                src={editing.logoUrl}
+                alt="Logo"
+                fallback="logo"
+                cacheBust={previewVersion || undefined}
+                className="mt-2 h-14 max-w-full object-contain"
+              />
+              {busy === "logo" ? <p className="mt-1 text-xs text-white/50">Enviando…</p> : null}
               <input
+                key={logoInputKey}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="mt-2 text-xs"
                 disabled={busy === "logo"}
                 onChange={(e) => {
@@ -191,10 +226,18 @@ export function AdminEventsPanel({ onChanged }: { onChanged?: () => void }) {
             </div>
             <div className="rounded-xl border border-white/10 p-3">
               <p className="text-xs text-white/50">Capa / arte</p>
-              <BrandImage src={editing.coverUrl} alt="Capa" fallback="cover" className="mt-2 h-20 w-full object-cover rounded-lg" />
+              <BrandImage
+                src={editing.coverUrl}
+                alt="Capa"
+                fallback="cover"
+                cacheBust={previewVersion || undefined}
+                className="mt-2 h-20 w-full rounded-lg object-cover"
+              />
+              {busy === "cover" ? <p className="mt-1 text-xs text-white/50">Enviando…</p> : null}
               <input
+                key={coverInputKey}
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp,image/gif"
                 className="mt-2 text-xs"
                 disabled={busy === "cover"}
                 onChange={(e) => {

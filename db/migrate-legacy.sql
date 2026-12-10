@@ -57,3 +57,12 @@ insert into display_state (event_id, phase, updated_at)
 select e.id, 'idle', now()
 from events e
 where not exists (select 1 from display_state d where d.event_id = e.id);
+
+create table if not exists event_images (
+  event_id uuid not null references events (id) on delete cascade,
+  kind text not null,
+  filename text not null,
+  mime text not null,
+  bytes bytea not null,
+  primary key (event_id, kind, filename)
+);
