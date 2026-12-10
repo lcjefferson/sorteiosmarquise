@@ -3,23 +3,11 @@ import path from "path";
 import { randomUUID } from "crypto";
 import type { DisplayState, Participant, Prize, Store } from "./types";
 import { normalizePhone } from "./store-helpers";
+import { jsonGetActiveEvent, jsonMigrateLegacyStore } from "./events-json";
+import type { ActiveStoreView } from "./store";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const STORE_PATH = path.join(DATA_DIR, "store.json");
-
-const defaultDisplay = (): DisplayState => ({
-  phase: "idle",
-  prizeId: null,
-  winnerId: null,
-  countdownEndsAt: null,
-  updatedAt: new Date().toISOString(),
-});
-
-const defaultStore = (): Store => ({
-  participants: [],
-  prizes: [],
-  display: defaultDisplay(),
-});
 
 let writeQueue: Promise<void> = Promise.resolve();
 
@@ -27,19 +15,21 @@ async function ensureDataDir() {
   await fs.mkdir(DATA_DIR, { recursive: true });
 }
 
-export async function jsonReadStore(): Promise<Store> {
+export async function jsonReadFullStore(): Promise<Store> {
   await ensureDataDir();
   try {
     const raw = await fs.readFile(STORE_PATH, "utf8");
-    const parsed = JSON.parse(raw) as Store;
-    if (!parsed.display) parsed.display = defaultDisplay();
+    const parsed = jsonMigrateLegacyStore(JSON.parse(raw) as Store);
+    jsonGetActiveEvent(parsed);
     return parsed;
   } catch {
-    return defaultStore();
+    const fresh: Store = { events: [], participants: [], prizes: [], displays: {} };
+    jsonGetActiveEvent(fresh);
+    return fresh;
   }
 }
 
-export async function jsonWriteStore(store: Store): Promise<void> {
+async function jsonWriteFullStore(store: Store): Promise<void> {
   await ensureDataDir();
   writeQueue = writeQueue.then(async () => {
     const tmp = `${STORE_PATH}.${randomUUID()}.tmp`;
@@ -49,54 +39,77 @@ export async function jsonWriteStore(store: Store): Promise<void> {
   await writeQueue;
 }
 
+export async function jsonReadActiveStore(): Promise<ActiveStoreView> {
+  const store = await jsonReadFullStore();
+  const event = jsonGetActiveEvent(store);
+  return {
+    event,
+    participants: store.participants.filter((p) => p.eventId === event.id),
+    prizes: store.prizes.filter((p) => p.eventId === event.id),
+    display: store.displays[event.id] ?? {
+      eventId: event.id,
+      phase: "idle",
+      prizeId: null,
+      winnerId: null,
+      countdownEndsAt: null,
+      updatedAt: new Date().toISOString(),
+    },
+  };
+}
+
 export async function jsonSaveDisplay(display: DisplayState): Promise<void> {
-  const store = await jsonReadStore();
-  store.display = display;
-  await jsonWriteStore(store);
+  const store = await jsonReadFullStore();
+  store.displays[display.eventId] = display;
+  await jsonWriteFullStore(store);
 }
 
 export async function jsonInsertParticipant(
-  input: Omit<Participant, "id" | "createdAt">,
+  eventId: string,
+  input: Omit<Participant, "id" | "createdAt" | "eventId">,
 ): Promise<{ participant?: Participant; duplicate?: boolean }> {
-  const store = await jsonReadStore();
+  const store = await jsonReadFullStore();
   const phoneNorm = normalizePhone(input.telefone);
-  if (store.participants.some((p) => normalizePhone(p.telefone) === phoneNorm)) {
+  if (
+    store.participants.some(
+      (p) => p.eventId === eventId && normalizePhone(p.telefone) === phoneNorm,
+    )
+  ) {
     return { duplicate: true };
   }
   const participant: Participant = {
     ...input,
+    eventId,
     id: randomUUID(),
     createdAt: new Date().toISOString(),
   };
   store.participants.push(participant);
-  await jsonWriteStore(store);
+  await jsonWriteFullStore(store);
   return { participant };
 }
 
 export async function jsonInsertPrize(
+  eventId: string,
   nome: string,
   descricao: string | undefined,
   ordem: number,
 ): Promise<Prize> {
-  const store = await jsonReadStore();
-  const prize: Prize = {
-    id: randomUUID(),
-    nome,
-    descricao,
-    ordem,
-  };
+  const store = await jsonReadFullStore();
+  const prize: Prize = { id: randomUUID(), eventId, nome, descricao, ordem };
   store.prizes.push(prize);
-  await jsonWriteStore(store);
+  await jsonWriteFullStore(store);
   return prize;
 }
 
-export async function jsonDeletePrize(id: string): Promise<{ ok: boolean; reason?: string }> {
-  const store = await jsonReadStore();
-  const prize = store.prizes.find((p) => p.id === id);
+export async function jsonDeletePrize(
+  eventId: string,
+  id: string,
+): Promise<{ ok: boolean; reason?: string }> {
+  const store = await jsonReadFullStore();
+  const prize = store.prizes.find((p) => p.id === id && p.eventId === eventId);
   if (!prize) return { ok: false, reason: "not_found" };
   if (prize.winnerId) return { ok: false, reason: "drawn" };
-  store.prizes = store.prizes.filter((p) => p.id !== id);
-  await jsonWriteStore(store);
+  store.prizes = store.prizes.filter((p) => !(p.id === id && p.eventId === eventId));
+  await jsonWriteFullStore(store);
   return { ok: true };
 }
 
@@ -106,12 +119,18 @@ export async function jsonCommitRaffleStart(
   drawnAt: string,
   winnerId: string,
 ): Promise<void> {
-  const store = await jsonReadStore();
+  const store = await jsonReadFullStore();
   const prize = store.prizes.find((p) => p.id === prizeId);
   if (prize) {
     prize.winnerId = winnerId;
     prize.drawnAt = drawnAt;
   }
-  store.display = display;
-  await jsonWriteStore(store);
+  store.displays[display.eventId] = display;
+  await jsonWriteFullStore(store);
 }
+
+export async function jsonWriteFullStoreExport(store: Store): Promise<void> {
+  await jsonWriteFullStore(store);
+}
+
+export { jsonReadFullStore };

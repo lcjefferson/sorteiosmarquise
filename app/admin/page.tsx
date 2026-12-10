@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { BrandHeader } from "@/components/brand-header";
+import { AdminEventsPanel } from "@/components/admin-events-panel";
 import type { Participant, Prize } from "@/lib/types";
 import { useDisplayStream } from "@/hooks/use-display-stream";
 
@@ -171,7 +172,9 @@ export default function AdminPage() {
           </button>
         </div>
       </div>
-      <BrandHeader />
+      <BrandHeader key={display.branding?.id} />
+
+      <AdminEventsPanel onChanged={() => void loadData()} />
 
       <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
         <h2 className="text-lg font-semibold">Status do telão</h2>

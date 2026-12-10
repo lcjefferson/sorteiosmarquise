@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getStorageMode, usePostgresStorage } from "@/lib/storage-mode";
+import { getStorageMode, isPostgresStorage } from "@/lib/storage-mode";
 
 export async function GET() {
   const mode = getStorageMode();
 
-  if (usePostgresStorage()) {
+  if (isPostgresStorage()) {
     try {
       const { getSql } = await import("@/lib/db");
       await getSql()`select 1 as ok`;

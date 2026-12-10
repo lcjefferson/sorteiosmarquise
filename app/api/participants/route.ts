@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { insertParticipant, normalizePhone, readStore } from "@/lib/store";
+import { insertParticipant, normalizePhone, readActiveStore } from "@/lib/store";
 
 export async function GET() {
   const admin = await isAdminAuthenticated();
   if (!admin) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
-  const store = await readStore();
+  const view = await readActiveStore();
   return NextResponse.json({
-    participants: [...store.participants].sort(
+    participants: [...view.participants].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     ),
-    total: store.participants.length,
+    total: view.participants.length,
+    eventId: view.event.id,
   });
 }
 
@@ -40,6 +41,9 @@ export async function POST(request: Request) {
   }
 
   const result = await insertParticipant({ nome, setor, empresaFilial, telefone });
+  if (result.noEvent) {
+    return NextResponse.json({ error: "Nenhuma confra ativa no sistema" }, { status: 503 });
+  }
   if (result.duplicate) {
     return NextResponse.json(
       { error: "Este telefone já está cadastrado. Procure a equipe na entrada se precisar corrigir." },

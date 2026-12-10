@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { PublicDisplayPayload } from "@/lib/types";
+import { buildDefaultEvent } from "@/lib/event-defaults";
+import { toPublicBranding } from "@/lib/branding";
 
 const empty: PublicDisplayPayload = {
   phase: "idle",
@@ -10,6 +12,7 @@ const empty: PublicDisplayPayload = {
   winner: null,
   participantCount: 0,
   eligibleCount: 0,
+  branding: toPublicBranding(buildDefaultEvent({ id: "default" })),
 };
 
 export function useDisplayStream() {

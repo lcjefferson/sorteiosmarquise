@@ -1,23 +1,29 @@
-import type { DisplayState, Participant, Prize, Store } from "./types";
-import { getStorageMode, usePostgresStorage } from "./storage-mode";
+import type { ConfraEvent, DisplayState, Participant, Prize } from "./types";
+import { getStorageMode, isPostgresStorage } from "./storage-mode";
 import {
   jsonCommitRaffleStart,
   jsonDeletePrize,
   jsonInsertParticipant,
   jsonInsertPrize,
-  jsonReadStore,
+  jsonReadActiveStore,
   jsonSaveDisplay,
-  jsonWriteStore,
 } from "./store-json";
 import {
   pgCommitRaffleStart,
   pgDeletePrize,
   pgInsertParticipant,
   pgInsertPrize,
-  pgReadStore,
+  pgReadActiveStore,
   pgSaveDisplay,
 } from "./store-pg";
 import { ensureDbReady } from "./ensure-db";
+
+export type ActiveStoreView = {
+  event: ConfraEvent;
+  participants: Participant[];
+  prizes: Prize[];
+  display: DisplayState;
+};
 
 export {
   normalizePhone,
@@ -30,37 +36,29 @@ export {
 export { getStorageMode };
 
 async function withDb<T>(fn: () => Promise<T>): Promise<T> {
-  if (usePostgresStorage()) await ensureDbReady();
+  if (isPostgresStorage()) await ensureDbReady();
   return fn();
 }
 
-export async function readStore(): Promise<Store> {
-  return withDb(() => (usePostgresStorage() ? pgReadStore() : jsonReadStore()));
-}
-
-export async function writeStore(store: Store): Promise<void> {
-  if (usePostgresStorage()) {
-    await ensureDbReady();
-    await pgSaveDisplay(store.display);
-    return;
-  }
-  await jsonWriteStore(store);
+export async function readActiveStore(): Promise<ActiveStoreView> {
+  return withDb(() => (isPostgresStorage() ? pgReadActiveStore() : jsonReadActiveStore()));
 }
 
 export async function saveDisplay(display: DisplayState): Promise<void> {
   return withDb(() =>
-    usePostgresStorage() ? pgSaveDisplay(display) : jsonSaveDisplay(display),
+    isPostgresStorage() ? pgSaveDisplay(display) : jsonSaveDisplay(display),
   );
 }
 
 export async function insertParticipant(
-  input: Omit<Participant, "id" | "createdAt">,
-): Promise<{ participant?: Participant; duplicate?: boolean }> {
-  return withDb(() =>
-    usePostgresStorage()
-      ? pgInsertParticipant(input)
-      : jsonInsertParticipant(input),
-  );
+  input: Omit<Participant, "id" | "createdAt" | "eventId">,
+): Promise<{ participant?: Participant; duplicate?: boolean; noEvent?: boolean }> {
+  return withDb(async () => {
+    const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
+    if (!view.event?.id) return { noEvent: true };
+    const insert = isPostgresStorage() ? pgInsertParticipant : jsonInsertParticipant;
+    return insert(view.event.id, input);
+  });
 }
 
 export async function insertPrize(
@@ -68,17 +66,19 @@ export async function insertPrize(
   descricao: string | undefined,
   ordem: number,
 ): Promise<Prize> {
-  return withDb(() =>
-    usePostgresStorage()
-      ? pgInsertPrize(nome, descricao, ordem)
-      : jsonInsertPrize(nome, descricao, ordem),
-  );
+  return withDb(async () => {
+    const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
+    const ins = isPostgresStorage() ? pgInsertPrize : jsonInsertPrize;
+    return ins(view.event.id, nome, descricao, ordem);
+  });
 }
 
 export async function deletePrize(id: string): Promise<{ ok: boolean; reason?: string }> {
-  return withDb(() =>
-    usePostgresStorage() ? pgDeletePrize(id) : jsonDeletePrize(id),
-  );
+  return withDb(async () => {
+    const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
+    const del = isPostgresStorage() ? pgDeletePrize : jsonDeletePrize;
+    return del(view.event.id, id);
+  });
 }
 
 export async function commitRaffleStart(
@@ -88,7 +88,7 @@ export async function commitRaffleStart(
   winnerId: string,
 ): Promise<void> {
   return withDb(() =>
-    usePostgresStorage()
+    isPostgresStorage()
       ? pgCommitRaffleStart(prizeId, display, drawnAt, winnerId)
       : jsonCommitRaffleStart(prizeId, display, drawnAt, winnerId),
   );

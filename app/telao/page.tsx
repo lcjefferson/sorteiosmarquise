@@ -1,34 +1,28 @@
 "use client";
 
-import Image from "next/image";
+import { BrandImage } from "@/components/brand-image";
 import { useDisplayStream } from "@/hooks/use-display-stream";
 
 export default function TelaoPage() {
   const { data, connected } = useDisplayStream();
+  const b = data.branding;
 
   return (
     <div className="confetti-layer relative flex min-h-screen flex-col overflow-hidden bg-marquise-dark">
-      <div className="absolute inset-0">
-        <Image
-          src="/capa-confra-2026.jpg"
+      <div className="absolute inset-0 overflow-hidden">
+        <BrandImage
+          src={b.coverUrl}
           alt=""
-          fill
-          className="object-cover opacity-25"
+          className="absolute inset-0 h-full w-full object-cover opacity-25"
           priority
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/50 to-black/85" />
       </div>
 
       <header className="relative z-10 flex items-center justify-between px-8 py-6 sm:px-14">
-        <Image
-          src="/logo-grupo-marquise.png"
-          alt="Grupo Marquise"
-          width={220}
-          height={64}
-          className="h-14 w-auto sm:h-16"
-        />
+        <BrandImage src={b.logoUrl} alt={b.empresa} className="h-14 w-auto max-h-16 object-contain sm:h-16" priority />
         <div className="text-right text-sm sm:text-base">
-          <p className="uppercase tracking-widest text-marquise-gold-light/80">Confra da Sede 2026</p>
+          <p className="uppercase tracking-widest text-marquise-gold-light/80">{b.tituloLinha}</p>
           <p className="text-white/60">
             {connected ? `${data.participantCount} cadastros · ${data.eligibleCount} elegíveis` : "Conectando…"}
           </p>
@@ -39,9 +33,9 @@ export default function TelaoPage() {
         {data.phase === "idle" && (
           <>
             <p className="mb-4 text-xl uppercase tracking-[0.35em] text-marquise-gold-light/90 sm:text-2xl">
-              Sorteios
+              {b.subtitulo}
             </p>
-            <h1 className="gold-text text-5xl font-black uppercase sm:text-7xl md:text-8xl">Confra da Sede</h1>
+            <h1 className="gold-text text-5xl font-black uppercase sm:text-7xl md:text-8xl">{b.nome}</h1>
             {data.prize ? (
               <p className="mt-10 max-w-3xl text-2xl text-white/85 sm:text-3xl">
                 Próximo prêmio: <span className="font-bold text-marquise-gold-light">{data.prize.nome}</span>
@@ -82,7 +76,7 @@ export default function TelaoPage() {
       </main>
 
       <footer className="relative z-10 pb-8 text-center text-sm text-white/40">
-        Grupo Marquise — participação apenas com cadastro na entrada
+        {b.empresa} — participação apenas com cadastro na entrada
       </footer>
     </div>
   );

@@ -1,10 +1,13 @@
 import { randomUUID } from "crypto";
-import type { DisplayPhase, DisplayState, Participant, Prize, Store } from "./types";
+import type { DisplayPhase, DisplayState, Participant, Prize } from "./types";
 import { getSql } from "./db";
 import { normalizePhone } from "./store-helpers";
+import { pgGetActiveEvent } from "./events-pg";
+import type { ActiveStoreView } from "./store";
 
 type ParticipantRow = {
   id: string;
+  event_id: string;
   nome: string;
   setor: string;
   empresa_filial: string;
@@ -14,6 +17,7 @@ type ParticipantRow = {
 
 type PrizeRow = {
   id: string;
+  event_id: string;
   nome: string;
   descricao: string | null;
   ordem: number;
@@ -22,6 +26,7 @@ type PrizeRow = {
 };
 
 type DisplayRow = {
+  event_id: string;
   phase: DisplayPhase;
   prize_id: string | null;
   winner_id: string | null;
@@ -32,6 +37,7 @@ type DisplayRow = {
 function mapParticipant(row: ParticipantRow): Participant {
   return {
     id: row.id,
+    eventId: row.event_id,
     nome: row.nome,
     setor: row.setor,
     empresaFilial: row.empresa_filial,
@@ -43,6 +49,7 @@ function mapParticipant(row: ParticipantRow): Participant {
 function mapPrize(row: PrizeRow): Prize {
   return {
     id: row.id,
+    eventId: row.event_id,
     nome: row.nome,
     descricao: row.descricao ?? undefined,
     ordem: row.ordem,
@@ -53,6 +60,7 @@ function mapPrize(row: PrizeRow): Prize {
 
 function mapDisplay(row: DisplayRow): DisplayState {
   return {
+    eventId: row.event_id,
     phase: row.phase,
     prizeId: row.prize_id,
     winnerId: row.winner_id,
@@ -61,27 +69,30 @@ function mapDisplay(row: DisplayRow): DisplayState {
   };
 }
 
-export async function pgReadStore(): Promise<Store> {
+export async function pgReadActiveStore(): Promise<ActiveStoreView> {
+  const event = await pgGetActiveEvent();
   const sql = getSql();
 
   const participants = await sql<ParticipantRow[]>`
-    select id, nome, setor, empresa_filial, telefone, created_at
-    from participants
+    select id, event_id, nome, setor, empresa_filial, telefone, created_at
+    from participants where event_id = ${event.id}
     order by created_at desc
   `;
 
   const prizes = await sql<PrizeRow[]>`
-    select id, nome, descricao, ordem, winner_id, drawn_at from prizes
+    select id, event_id, nome, descricao, ordem, winner_id, drawn_at
+    from prizes where event_id = ${event.id}
   `;
 
   const displayRows = await sql<DisplayRow[]>`
-  select phase, prize_id, winner_id, countdown_ends_at, updated_at
-  from display_state where id = 1
+    select event_id, phase, prize_id, winner_id, countdown_ends_at, updated_at
+    from display_state where event_id = ${event.id}
   `;
 
   const display: DisplayState = displayRows[0]
     ? mapDisplay(displayRows[0])
     : {
+        eventId: event.id,
         phase: "idle",
         prizeId: null,
         winnerId: null,
@@ -90,6 +101,7 @@ export async function pgReadStore(): Promise<Store> {
       };
 
   return {
+    event,
     participants: participants.map(mapParticipant),
     prizes: prizes.map(mapPrize),
     display,
@@ -100,16 +112,16 @@ export async function pgSaveDisplay(display: DisplayState): Promise<void> {
   const sql = getSql();
   await sql`
     insert into display_state (
-      id, phase, prize_id, winner_id, countdown_ends_at, updated_at
+      event_id, phase, prize_id, winner_id, countdown_ends_at, updated_at
     ) values (
-      1,
+      ${display.eventId},
       ${display.phase},
       ${display.prizeId},
       ${display.winnerId},
       ${display.countdownEndsAt},
       ${display.updatedAt}::timestamptz
     )
-    on conflict (id) do update set
+    on conflict (event_id) do update set
       phase = excluded.phase,
       prize_id = excluded.prize_id,
       winner_id = excluded.winner_id,
@@ -119,7 +131,8 @@ export async function pgSaveDisplay(display: DisplayState): Promise<void> {
 }
 
 export async function pgInsertParticipant(
-  input: Omit<Participant, "id" | "createdAt">,
+  eventId: string,
+  input: Omit<Participant, "id" | "createdAt" | "eventId">,
 ): Promise<{ participant?: Participant; duplicate?: boolean }> {
   const sql = getSql();
   const id = randomUUID();
@@ -128,9 +141,10 @@ export async function pgInsertParticipant(
 
   try {
     await sql`
-      insert into participants (id, nome, setor, empresa_filial, telefone, telefone_norm, created_at)
+      insert into participants (id, event_id, nome, setor, empresa_filial, telefone, telefone_norm, created_at)
       values (
         ${id},
+        ${eventId},
         ${input.nome},
         ${input.setor},
         ${input.empresaFilial},
@@ -148,6 +162,7 @@ export async function pgInsertParticipant(
   return {
     participant: {
       id,
+      eventId,
       nome: input.nome,
       setor: input.setor,
       empresaFilial: input.empresaFilial,
@@ -158,6 +173,7 @@ export async function pgInsertParticipant(
 }
 
 export async function pgInsertPrize(
+  eventId: string,
   nome: string,
   descricao: string | undefined,
   ordem: number,
@@ -165,20 +181,20 @@ export async function pgInsertPrize(
   const sql = getSql();
   const id = randomUUID();
   await sql`
-    insert into prizes (id, nome, descricao, ordem)
-    values (${id}, ${nome}, ${descricao ?? null}, ${ordem})
+    insert into prizes (id, event_id, nome, descricao, ordem)
+    values (${id}, ${eventId}, ${nome}, ${descricao ?? null}, ${ordem})
   `;
-  return { id, nome, descricao, ordem };
+  return { id, eventId, nome, descricao, ordem };
 }
 
-export async function pgDeletePrize(id: string): Promise<{ ok: boolean; reason?: string }> {
+export async function pgDeletePrize(eventId: string, id: string): Promise<{ ok: boolean; reason?: string }> {
   const sql = getSql();
   const rows = await sql<{ winner_id: string | null }[]>`
-    select winner_id from prizes where id = ${id}
+    select winner_id from prizes where id = ${id} and event_id = ${eventId}
   `;
   if (rows.length === 0) return { ok: false, reason: "not_found" };
   if (rows[0].winner_id) return { ok: false, reason: "drawn" };
-  await sql`delete from prizes where id = ${id}`;
+  await sql`delete from prizes where id = ${id} and event_id = ${eventId}`;
   return { ok: true };
 }
 

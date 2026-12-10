@@ -33,7 +33,10 @@ Envie a pasta `marquise-confra-sorteio` para um repositório Git (GitHub, GitLab
    | `COUNTDOWN_SECONDS` | `10` (ou outro) |
 
 5. Coloque app e Postgres na **mesma rede** do Coolify (padrão ao linkar serviços no mesmo projeto).
-6. **Deploy**.
+6. **Volume persistente** (recomendado): monte ` /app/data/uploads ` no container para não perder logos/capas ao redeployar.
+7. **Deploy**.
+
+Depois do deploy, em **Admin → Confras e identidade visual** você cria cada ano, envia logo/capa e **ativa** a confra do evento.
 
 ## 4. Domínio e HTTPS
 

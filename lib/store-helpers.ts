@@ -1,4 +1,5 @@
-import type { Participant, Prize, Store } from "./types";
+import type { Participant, Prize } from "./types";
+import type { ActiveStoreView } from "./store";
 
 export function normalizePhone(phone: string): string {
   return phone.replace(/\D/g, "");
@@ -11,19 +12,19 @@ export function maskPhone(phone: string): string {
   return `(**) *****-${tail}`;
 }
 
-export function eligibleParticipants(store: Store): Participant[] {
+export function eligibleParticipants(view: ActiveStoreView): Participant[] {
   const winnerIds = new Set(
-    store.prizes.filter((p) => p.winnerId).map((p) => p.winnerId as string),
+    view.prizes.filter((p) => p.winnerId).map((p) => p.winnerId as string),
   );
-  return store.participants.filter((p) => !winnerIds.has(p.id));
+  return view.participants.filter((p) => !winnerIds.has(p.id));
 }
 
 export function sortPrizes(prizes: Prize[]): Prize[] {
   return [...prizes].sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
 }
 
-export function pickRandomWinner(store: Store): Participant | null {
-  const pool = eligibleParticipants(store);
+export function pickRandomWinner(view: ActiveStoreView): Participant | null {
+  const pool = eligibleParticipants(view);
   if (pool.length === 0) return null;
   const index = Math.floor(Math.random() * pool.length);
   return pool[index] ?? null;

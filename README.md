@@ -12,8 +12,9 @@ Sistema web para cadastro na entrada (tablets), painel administrativo e telão c
 | Início | `/` | Links rápidos |
 | Cadastro | `/cadastro` | Tablets (nome, setor, empresa/filial, telefone) |
 | Telão | `/telao` | Projetor em tela cheia (F11) |
-| Admin | `/admin` | Prêmios, lista, CSV, sorteios |
+| Admin | `/admin` | Confras (nome, ano, logo, capa), prêmios, lista, CSV, sorteios |
 
+- Várias **confras** (ex.: um por ano); só a **ativa** recebe cadastros e sorteios.
 - Participação só com cadastro na entrada.
 - Uma vitória por pessoa; telefone duplicado bloqueado.
 - Contagem regressiva no telão antes de revelar o ganhador.

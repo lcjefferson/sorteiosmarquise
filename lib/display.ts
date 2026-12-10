@@ -1,44 +1,45 @@
-import type { PublicDisplayPayload, Store } from "./types";
+import type { PublicDisplayPayload } from "./types";
+import { toPublicBranding } from "./branding";
 import { eligibleParticipants, maskPhone, sortPrizes } from "./store";
+import type { ActiveStoreView } from "./store";
 
-export function countdownSecondsFromStore(store: Store, now = Date.now()): number {
-  if (store.display.phase !== "countdown" || !store.display.countdownEndsAt) return 0;
-  const end = new Date(store.display.countdownEndsAt).getTime();
+export function countdownSecondsFromView(view: ActiveStoreView, now = Date.now()): number {
+  if (view.display.phase !== "countdown" || !view.display.countdownEndsAt) return 0;
+  const end = new Date(view.display.countdownEndsAt).getTime();
   return Math.max(0, Math.ceil((end - now) / 1000));
 }
 
-/** Avança fase countdown → winner quando o tempo acaba (efeito colateral no store). */
-export function syncDisplayPhase(store: Store, now = Date.now()): void {
-  if (store.display.phase !== "countdown" || !store.display.countdownEndsAt) return;
-  const end = new Date(store.display.countdownEndsAt).getTime();
+export function syncDisplayPhase(view: ActiveStoreView, now = Date.now()): void {
+  if (view.display.phase !== "countdown" || !view.display.countdownEndsAt) return;
+  const end = new Date(view.display.countdownEndsAt).getTime();
   if (now >= end) {
-    store.display.phase = "winner";
-    store.display.updatedAt = new Date().toISOString();
+    view.display.phase = "winner";
+    view.display.updatedAt = new Date().toISOString();
   }
 }
 
-export function toPublicDisplay(store: Store, now = Date.now()): PublicDisplayPayload {
-  syncDisplayPhase(store, now);
+export function toPublicDisplay(view: ActiveStoreView, now = Date.now()): PublicDisplayPayload {
+  syncDisplayPhase(view, now);
 
-  const prize = store.display.prizeId
-    ? store.prizes.find((p) => p.id === store.display.prizeId)
+  const prize = view.display.prizeId
+    ? view.prizes.find((p) => p.id === view.display.prizeId)
     : null;
 
-  const winnerRaw = store.display.winnerId
-    ? store.participants.find((p) => p.id === store.display.winnerId)
+  const winnerRaw = view.display.winnerId
+    ? view.participants.find((p) => p.id === view.display.winnerId)
     : null;
 
-  const nextUndrawn = sortPrizes(store.prizes).find((p) => !p.winnerId);
+  const nextUndrawn = sortPrizes(view.prizes).find((p) => !p.winnerId);
 
   const prizeForUi = prize
     ? { id: prize.id, nome: prize.nome, descricao: prize.descricao }
-    : store.display.phase === "idle" && nextUndrawn
+    : view.display.phase === "idle" && nextUndrawn
       ? { id: nextUndrawn.id, nome: nextUndrawn.nome, descricao: nextUndrawn.descricao }
       : null;
 
   return {
-    phase: store.display.phase,
-    countdownSeconds: countdownSecondsFromStore(store, now),
+    phase: view.display.phase,
+    countdownSeconds: countdownSecondsFromView(view, now),
     prize: prizeForUi,
     winner: winnerRaw
       ? {
@@ -49,7 +50,8 @@ export function toPublicDisplay(store: Store, now = Date.now()): PublicDisplayPa
           telefoneMasked: maskPhone(winnerRaw.telefone),
         }
       : null,
-    participantCount: store.participants.length,
-    eligibleCount: eligibleParticipants(store).length,
+    participantCount: view.participants.length,
+    eligibleCount: eligibleParticipants(view).length,
+    branding: toPublicBranding(view.event),
   };
 }

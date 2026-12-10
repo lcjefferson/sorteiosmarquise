@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
-import { deletePrize, insertPrize, readStore, sortPrizes } from "@/lib/store";
+import { deletePrize, insertPrize, readActiveStore, sortPrizes } from "@/lib/store";
 
 export async function GET() {
   const admin = await isAdminAuthenticated();
   if (!admin) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
-  const store = await readStore();
-  return NextResponse.json({ prizes: sortPrizes(store.prizes) });
+  const view = await readActiveStore();
+  return NextResponse.json({ prizes: sortPrizes(view.prizes) });
 }
 
 export async function POST(request: Request) {
@@ -19,8 +19,8 @@ export async function POST(request: Request) {
   const nome = body.nome?.trim();
   if (!nome) return NextResponse.json({ error: "Nome do prêmio é obrigatório" }, { status: 400 });
 
-  const store = await readStore();
-  const maxOrdem = store.prizes.reduce((m, p) => Math.max(m, p.ordem), 0);
+  const view = await readActiveStore();
+  const maxOrdem = view.prizes.reduce((m, p) => Math.max(m, p.ordem), 0);
   const ordem = typeof body.ordem === "number" ? body.ordem : maxOrdem + 1;
   const prize = await insertPrize(nome, body.descricao?.trim() || undefined, ordem);
   return NextResponse.json({ prize });
