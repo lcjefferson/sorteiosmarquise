@@ -1,0 +1,301 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { BrandHeader } from "@/components/brand-header";
+import type { Participant, Prize } from "@/lib/types";
+import { useDisplayStream } from "@/hooks/use-display-stream";
+
+export default function AdminPage() {
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [pin, setPin] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [prizes, setPrizes] = useState<Prize[]>([]);
+  const [newPrize, setNewPrize] = useState("");
+  const [newPrizeDesc, setNewPrizeDesc] = useState("");
+  const [busy, setBusy] = useState("");
+  const { data: display } = useDisplayStream();
+
+  const loadData = useCallback(async () => {
+    const [pRes, prRes] = await Promise.all([
+      fetch("/api/participants"),
+      fetch("/api/prizes"),
+    ]);
+    if (pRes.ok) {
+      const j = (await pRes.json()) as { participants: Participant[] };
+      setParticipants(j.participants);
+    }
+    if (prRes.ok) {
+      const j = (await prRes.json()) as { prizes: Prize[] };
+      setPrizes(j.prizes);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/admin/session")
+      .then((r) => r.json())
+      .then((j: { authenticated: boolean }) => {
+        setAuthed(j.authenticated);
+        if (j.authenticated) void loadData();
+      });
+  }, [loadData]);
+
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
+    setLoginError("");
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+    if (!res.ok) {
+      setLoginError("PIN incorreto");
+      return;
+    }
+    setAuthed(true);
+    void loadData();
+  }
+
+  async function logout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    setAuthed(false);
+  }
+
+  async function addPrize(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newPrize.trim()) return;
+    setBusy("prize");
+    await fetch("/api/prizes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nome: newPrize, descricao: newPrizeDesc }),
+    });
+    setNewPrize("");
+    setNewPrizeDesc("");
+    setBusy("");
+    await loadData();
+  }
+
+  async function removePrize(id: string) {
+    if (!confirm("Excluir este prêmio?")) return;
+    await fetch(`/api/prizes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    await loadData();
+  }
+
+  async function startRaffle(prizeId: string) {
+    if (!confirm("Iniciar sorteio deste prêmio no telão?")) return;
+    setBusy(prizeId);
+    const res = await fetch("/api/raffle/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prizeId }),
+    });
+    const j = (await res.json()) as { error?: string };
+    setBusy("");
+    if (!res.ok) alert(j.error ?? "Erro ao sortear");
+    await loadData();
+  }
+
+  async function backToIdle() {
+    await fetch("/api/display/idle", { method: "POST" });
+  }
+
+  function exportCsv() {
+    const header = "nome;setor;empresa_filial;telefone;cadastro_em";
+    const rows = participants.map((p) =>
+      [p.nome, p.setor, p.empresaFilial, p.telefone, p.createdAt]
+        .map((c) => `"${String(c).replace(/"/g, '""')}"`)
+        .join(";"),
+    );
+    const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `participantes-confra-2026-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  if (authed === null) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-6">
+        <p className="text-white/60">Carregando…</p>
+      </main>
+    );
+  }
+
+  if (!authed) {
+    return (
+      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">
+        <BrandHeader />
+        <form onSubmit={login} className="rounded-2xl border border-white/10 bg-marquise-panel p-6">
+          <h2 className="text-lg font-semibold">Acesso administrativo</h2>
+          <p className="mt-1 text-sm text-white/60">PIN definido no arquivo `.env.local` do servidor</p>
+          <input
+            type="password"
+            inputMode="numeric"
+            className="mt-4 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3"
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="PIN"
+            required
+          />
+          {loginError ? <p className="mt-2 text-sm text-red-400">{loginError}</p> : null}
+          <button
+            type="submit"
+            className="mt-4 w-full rounded-xl bg-marquise-gold py-3 font-semibold text-marquise-dark"
+          >
+            Entrar
+          </button>
+        </form>
+        <Link href="/" className="text-center text-sm text-marquise-gold-light underline">
+          Voltar
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto min-h-screen max-w-4xl p-4 pb-16 sm:p-8">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <Link href="/" className="text-sm text-marquise-gold-light underline">
+          Início
+        </Link>
+        <div className="flex gap-3">
+          <Link href="/telao" target="_blank" className="text-sm text-white/70 underline">
+            Abrir telão
+          </Link>
+          <button type="button" onClick={() => void logout()} className="text-sm text-white/50 underline">
+            Sair
+          </button>
+        </div>
+      </div>
+      <BrandHeader />
+
+      <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
+        <h2 className="text-lg font-semibold">Status do telão</h2>
+        <p className="mt-2 text-sm text-white/70">
+          Fase: <strong className="text-white">{display.phase}</strong>
+          {display.prize ? ` · Prêmio: ${display.prize.nome}` : ""}
+          {display.phase === "countdown" ? ` · ${display.countdownSeconds}s` : ""}
+        </p>
+        <p className="text-sm text-white/60">
+          {display.participantCount} cadastros · {display.eligibleCount} ainda podem ganhar (1 prêmio por pessoa)
+        </p>
+        {display.phase === "winner" ? (
+          <button
+            type="button"
+            onClick={() => void backToIdle()}
+            className="mt-4 rounded-lg bg-white/10 px-4 py-2 text-sm hover:bg-white/15"
+          >
+            Voltar telão para “aguardando”
+          </button>
+        ) : null}
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
+        <h2 className="text-lg font-semibold">Prêmios</h2>
+        <form onSubmit={addPrize} className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input
+            className="flex-1 rounded-xl border border-white/15 bg-black/30 px-3 py-2"
+            placeholder="Nome (ex.: Notebook)"
+            value={newPrize}
+            onChange={(e) => setNewPrize(e.target.value)}
+          />
+          <input
+            className="flex-1 rounded-xl border border-white/15 bg-black/30 px-3 py-2"
+            placeholder="Descrição (opcional)"
+            value={newPrizeDesc}
+            onChange={(e) => setNewPrizeDesc(e.target.value)}
+          />
+          <button
+            type="submit"
+            disabled={busy === "prize"}
+            className="rounded-xl bg-marquise-orange px-4 py-2 font-medium text-white"
+          >
+            Adicionar
+          </button>
+        </form>
+        <ul className="mt-4 divide-y divide-white/10">
+          {prizes.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div>
+                <p className="font-medium">
+                  {p.nome}
+                  {p.winnerId ? (
+                    <span className="ml-2 text-sm text-emerald-400">(sorteado)</span>
+                  ) : null}
+                </p>
+                {p.descricao ? <p className="text-sm text-white/55">{p.descricao}</p> : null}
+              </div>
+              <div className="flex gap-2">
+                {!p.winnerId ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={
+                        busy === p.id ||
+                        display.phase === "countdown" ||
+                        display.phase === "winner"
+                      }
+                      onClick={() => void startRaffle(p.id)}
+                      className="rounded-lg bg-marquise-gold px-3 py-2 text-sm font-semibold text-marquise-dark disabled:opacity-50"
+                    >
+                      Sortear
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removePrize(p.id)}
+                      className="rounded-lg border border-white/15 px-3 py-2 text-sm text-white/60"
+                    >
+                      Excluir
+                    </button>
+                  </>
+                ) : null}
+              </div>
+            </li>
+          ))}
+          {prizes.length === 0 ? (
+            <li className="py-4 text-sm text-white/50">Nenhum prêmio cadastrado ainda.</li>
+          ) : null}
+        </ul>
+      </section>
+
+      <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">Participantes ({participants.length})</h2>
+          <button
+            type="button"
+            onClick={exportCsv}
+            className="rounded-lg border border-white/15 px-3 py-2 text-sm"
+          >
+            Exportar CSV
+          </button>
+        </div>
+        <div className="mt-4 max-h-96 overflow-auto rounded-xl border border-white/10">
+          <table className="w-full text-left text-sm">
+            <thead className="sticky top-0 bg-marquise-panel text-white/60">
+              <tr>
+                <th className="p-2">Nome</th>
+                <th className="p-2">Setor</th>
+                <th className="p-2">Empresa</th>
+                <th className="p-2">Telefone</th>
+              </tr>
+            </thead>
+            <tbody>
+              {participants.map((p) => (
+                <tr key={p.id} className="border-t border-white/5">
+                  <td className="p-2">{p.nome}</td>
+                  <td className="p-2">{p.setor}</td>
+                  <td className="p-2">{p.empresaFilial}</td>
+                  <td className="p-2 whitespace-nowrap">{p.telefone}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  );
+}
