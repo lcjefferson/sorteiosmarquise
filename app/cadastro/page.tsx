@@ -71,7 +71,7 @@ export default function CadastroPage() {
       <BrandHeader compact showCapa />
       <p className="mt-6 text-center text-base text-white/75">
         Preencha para participar dos sorteios da noite.{" "}
-        <strong className="text-white">Um cadastro por pessoa; quem ganhar um prêmio não concorre aos demais.</strong>
+        <strong className="text-white">Um cadastro por pessoa.</strong>
       </p>
 
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
