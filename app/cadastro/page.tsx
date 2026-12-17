@@ -1,9 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import Link from "next/link";
 import { BrandHeader } from "@/components/brand-header";
-import { formatCpf, normalizeCpf } from "@/lib/store-helpers";
+import { formatCpf, formatPhoneInput, normalizeCpf } from "@/lib/store-helpers";
 
 export default function CadastroPage() {
   const [nome, setNome] = useState("");
@@ -13,6 +12,10 @@ export default function CadastroPage() {
   const [telefone, setTelefone] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
   const [message, setMessage] = useState("");
+
+  function onTelefoneChange(value: string) {
+    setTelefone(formatPhoneInput(value));
+  }
 
   function onCpfChange(value: string) {
     const digits = normalizeCpf(value).slice(0, 11);
@@ -65,11 +68,6 @@ export default function CadastroPage() {
 
   return (
     <main className="mx-auto min-h-screen max-w-xl p-4 pb-10 sm:p-6">
-      <div className="mb-4 flex justify-end">
-        <Link href="/" className="text-sm text-marquise-gold-light/80 underline">
-          Início
-        </Link>
-      </div>
       <BrandHeader compact showCapa />
       <p className="mt-6 text-center text-base text-white/75">
         Preencha para participar dos sorteios da noite. <strong className="text-white">Um CPF por pessoa.</strong>
@@ -114,7 +112,7 @@ export default function CadastroPage() {
             className={inputClass}
             value={empresaFilial}
             onChange={(e) => setEmpresaFilial(e.target.value)}
-            placeholder="Ex.: Marquise Transportes — Curitiba"
+            placeholder="Ex.: Grupo Marquise"
             autoComplete="organization"
             required
           />
@@ -126,8 +124,8 @@ export default function CadastroPage() {
             type="tel"
             inputMode="tel"
             value={telefone}
-            onChange={(e) => setTelefone(e.target.value)}
-            placeholder="(41) 99999-9999"
+            onChange={(e) => onTelefoneChange(e.target.value)}
+            placeholder="(85) 99999-9999"
             required
           />
         </label>
