@@ -23,6 +23,7 @@ import {
   pgSaveDisplay,
 } from "./store-pg";
 import { ensureDbReady } from "./ensure-db";
+import { duplicateParticipantIds } from "./store-helpers";
 
 export type ActiveStoreView = {
   event: ConfraEvent;
