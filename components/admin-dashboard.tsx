@@ -117,6 +117,39 @@ export default function AdminPage() {
     await loadData();
   }
 
+  async function removeDuplicateParticipants() {
+    setBusy("dedup");
+    const previewRes = await fetch("/api/participants?duplicates=preview");
+    const preview = (await previewRes.json()) as { count?: number; error?: string };
+    setBusy("");
+    if (!previewRes.ok) {
+      alert(preview.error ?? "Erro ao verificar duplicados");
+      return;
+    }
+    const count = preview.count ?? 0;
+    if (count === 0) {
+      alert("Nenhum cadastro duplicado encontrado (mesmo CPF ou mesmo telefone).");
+      return;
+    }
+    if (
+      !confirm(
+        `Remover ${count} cadastro(s) duplicado(s)?\n\nMantém o registro mais antigo. Se alguém já ganhou prêmio, esse cadastro é preservado.`,
+      )
+    ) {
+      return;
+    }
+    setBusy("dedup");
+    const res = await fetch("/api/participants?duplicates=true", { method: "DELETE" });
+    const j = (await res.json()) as { error?: string; removed?: number };
+    setBusy("");
+    if (!res.ok) {
+      alert(j.error ?? "Erro ao remover duplicados");
+      return;
+    }
+    alert(j.removed ? `${j.removed} duplicado(s) removido(s).` : "Nenhum duplicado removido.");
+    await loadData();
+  }
+
   async function clearAllParticipants() {
     if (participants.length === 0) return;
     const n = participants.length;
@@ -188,7 +221,6 @@ export default function AdminPage() {
         <BrandHeader />
         <form onSubmit={login} className="rounded-2xl border border-white/10 bg-marquise-panel p-6">
           <h2 className="text-lg font-semibold">Acesso administrativo</h2>
-          <p className="mt-1 text-sm text-white/60">PIN definido no arquivo `.env.local` do servidor</p>
           <input
             type="password"
             inputMode="numeric"
@@ -240,7 +272,11 @@ export default function AdminPage() {
           {display.phase === "countdown" ? ` · ${display.countdownSeconds}s` : ""}
         </p>
         <p className="text-sm text-white/60">
-          {display.participantCount} cadastros · {display.eligibleCount} ainda podem ganhar (1 prêmio por pessoa)
+          {display.participantCount} cadastros · {display.eligibleCount} elegíveis ao sorteio
+        </p>
+        <p className="mt-1 text-xs text-white/45">
+          Regra: uma vitória por pessoa (CPF/telefone). Sorteio aleatório uniforme entre quem ainda não ganhou;
+          cadastros duplicados não aumentam a chance.
         </p>
         {display.phase === "winner" ? (
           <button
@@ -347,6 +383,14 @@ export default function AdminPage() {
               className="rounded-lg border border-white/15 px-3 py-2 text-sm"
             >
               Exportar CSV
+            </button>
+            <button
+              type="button"
+              disabled={participants.length === 0 || busy === "dedup"}
+              onClick={() => void removeDuplicateParticipants()}
+              className="rounded-lg border border-amber-400/40 px-3 py-2 text-sm text-amber-100 disabled:opacity-50"
+            >
+              Remover duplicados
             </button>
             <button
               type="button"

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
 import {
+  countDuplicateParticipants,
   deleteAllParticipants,
   deleteParticipant,
   formatCpf,
@@ -8,13 +9,22 @@ import {
   isValidCpf,
   normalizePhone,
   readActiveStore,
+  removeDuplicateParticipants,
 } from "@/lib/store";
 
-export async function GET() {
+export async function GET(request: Request) {
   const admin = await isAdminAuthenticated();
   if (!admin) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
+  const { searchParams } = new URL(request.url);
+  const duplicatesPreview =
+    searchParams.get("duplicates") === "preview" || searchParams.get("duplicates") === "1";
+  if (duplicatesPreview) {
+    const count = await countDuplicateParticipants();
+    return NextResponse.json({ count });
+  }
+
   const view = await readActiveStore();
   return NextResponse.json({
     participants: [...view.participants].sort(
@@ -88,6 +98,13 @@ export async function DELETE(request: Request) {
   if (clearAll) {
     const result = await deleteAllParticipants();
     return NextResponse.json({ ok: true, deleted: result.deleted });
+  }
+
+  const clearDuplicates =
+    searchParams.get("duplicates") === "true" || searchParams.get("duplicates") === "1";
+  if (clearDuplicates) {
+    const result = await removeDuplicateParticipants();
+    return NextResponse.json({ ok: true, removed: result.removed });
   }
 
   const id = searchParams.get("id");

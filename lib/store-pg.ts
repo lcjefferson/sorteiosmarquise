@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import type { DisplayPhase, DisplayState, Participant, Prize } from "./types";
 import { getSql } from "./db";
-import { normalizeCpf, normalizePhone } from "./store-helpers";
+import { duplicateParticipantIds, normalizeCpf, normalizePhone } from "./store-helpers";
 import { pgGetActiveEvent } from "./events-pg";
 import type { ActiveStoreView } from "./store";
 
@@ -253,6 +253,18 @@ export async function pgDeleteParticipant(
   `;
   if (deleted.length === 0) return { ok: false, reason: "not_found" };
   return { ok: true };
+}
+
+export async function pgRemoveDuplicateParticipants(
+  eventId: string,
+): Promise<{ removed: number }> {
+  const view = await pgReadActiveStore();
+  const removeIds = duplicateParticipantIds(view.participants, view.prizes);
+  if (removeIds.length === 0) return { removed: 0 };
+  for (const id of removeIds) {
+    await pgDeleteParticipant(eventId, id);
+  }
+  return { removed: removeIds.length };
 }
 
 export async function pgDeleteAllParticipants(

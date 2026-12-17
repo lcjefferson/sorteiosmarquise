@@ -8,6 +8,7 @@ import {
   jsonInsertParticipant,
   jsonInsertPrize,
   jsonReadActiveStore,
+  jsonRemoveDuplicateParticipants,
   jsonSaveDisplay,
 } from "./store-json";
 import {
@@ -18,6 +19,7 @@ import {
   pgInsertParticipant,
   pgInsertPrize,
   pgReadActiveStore,
+  pgRemoveDuplicateParticipants,
   pgSaveDisplay,
 } from "./store-pg";
 import { ensureDbReady } from "./ensure-db";
@@ -39,6 +41,7 @@ export {
   eligibleParticipants,
   sortPrizes,
   pickRandomWinner,
+  duplicateParticipantIds,
 } from "./store-helpers";
 
 export { getStorageMode };
@@ -102,6 +105,21 @@ export async function deleteAllParticipants(): Promise<{ ok: boolean; deleted: n
     const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
     const del = isPostgresStorage() ? pgDeleteAllParticipants : jsonDeleteAllParticipants;
     return del(view.event.id);
+  });
+}
+
+export async function countDuplicateParticipants(): Promise<number> {
+  const view = await readActiveStore();
+  return duplicateParticipantIds(view.participants, view.prizes).length;
+}
+
+export async function removeDuplicateParticipants(): Promise<{ removed: number }> {
+  return withDb(async () => {
+    const view = isPostgresStorage() ? await pgReadActiveStore() : await jsonReadActiveStore();
+    const run = isPostgresStorage()
+      ? pgRemoveDuplicateParticipants
+      : jsonRemoveDuplicateParticipants;
+    return run(view.event.id);
   });
 }
 

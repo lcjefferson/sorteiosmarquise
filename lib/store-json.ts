@@ -2,7 +2,7 @@ import { promises as fs } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import type { DisplayState, Participant, Prize, Store } from "./types";
-import { normalizeCpf, normalizePhone } from "./store-helpers";
+import { duplicateParticipantIds, normalizeCpf, normalizePhone } from "./store-helpers";
 import { jsonGetActiveEvent, jsonMigrateLegacyStore } from "./events-json";
 import type { ActiveStoreView } from "./store";
 
@@ -155,6 +155,32 @@ export async function jsonDeleteParticipant(
   );
   await jsonWriteFullStore(store);
   return { ok: true };
+}
+
+export async function jsonRemoveDuplicateParticipants(
+  eventId: string,
+): Promise<{ removed: number }> {
+  const store = await jsonReadFullStore();
+  const participants = store.participants.filter((p) => p.eventId === eventId);
+  const prizes = store.prizes.filter((p) => p.eventId === eventId);
+  const removeIds = new Set(duplicateParticipantIds(participants, prizes));
+  if (removeIds.size === 0) return { removed: 0 };
+
+  for (const prize of store.prizes) {
+    if (prize.eventId === eventId && prize.winnerId && removeIds.has(prize.winnerId)) {
+      prize.winnerId = undefined;
+      prize.drawnAt = undefined;
+    }
+  }
+  const display = store.displays[eventId];
+  if (display?.winnerId && removeIds.has(display.winnerId)) {
+    store.displays[eventId] = jsonIdleDisplay(eventId);
+  }
+  store.participants = store.participants.filter(
+    (p) => !(p.eventId === eventId && removeIds.has(p.id)),
+  );
+  await jsonWriteFullStore(store);
+  return { removed: removeIds.size };
 }
 
 export async function jsonDeleteAllParticipants(

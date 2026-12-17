@@ -70,7 +70,8 @@ export default function CadastroPage() {
     <main className="mx-auto min-h-screen max-w-xl p-4 pb-10 sm:p-6">
       <BrandHeader compact showCapa />
       <p className="mt-6 text-center text-base text-white/75">
-        Preencha para participar dos sorteios da noite. <strong className="text-white">Um CPF por pessoa.</strong>
+        Preencha para participar dos sorteios da noite.{" "}
+        <strong className="text-white">Um cadastro por pessoa; quem ganhar um prêmio não concorre aos demais.</strong>
       </p>
 
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
