@@ -139,6 +139,10 @@ export default function CadastroPage() {
         Preencha para participar dos sorteios da noite.{" "}
         <strong className="text-white">Um cadastro por pessoa.</strong>
       </p>
+      <p className="mt-3 text-center text-base text-white/75">
+        <strong className="text-marquise-orange">Importante:</strong> O sorteio só será válido para os
+        colaboradores que estiverem presentes na hora do sorteio.
+      </p>
 
       <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
         <label className="flex flex-col gap-1 text-sm text-white/70">
