@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandHeader } from "@/components/brand-header";
 import { AdminEventsPanel } from "@/components/admin-events-panel";
+import { AdminCpfApiPanel } from "@/components/admin-cpf-api-panel";
 import type { Participant, Prize } from "@/lib/types";
 import { useDisplayStream } from "@/hooks/use-display-stream";
 
@@ -263,6 +264,8 @@ export default function AdminPage() {
       ) : null}
 
       <AdminEventsPanel onChanged={() => void loadData()} />
+
+      <AdminCpfApiPanel />
 
       <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
         <h2 className="text-lg font-semibold">Status do telão</h2>

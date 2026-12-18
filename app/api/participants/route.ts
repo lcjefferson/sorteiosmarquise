@@ -43,6 +43,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
   }
 
+  if ((body as { aceite?: unknown } | null)?.aceite !== true) {
+    return NextResponse.json({ error: "Aceite os termos para se cadastrar" }, { status: 400 });
+  }
+
   const data = body as Record<string, string>;
   const nome = data.nome?.trim();
   const setor = data.setor?.trim();

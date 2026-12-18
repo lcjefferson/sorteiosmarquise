@@ -6,3 +6,4 @@ data/store.json
 .env*.local
 README.md
 docs
+data/settings.json

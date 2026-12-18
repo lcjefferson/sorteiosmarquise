@@ -19,6 +19,12 @@ Sistema web para cadastro na entrada (tablets), painel administrativo e telão c
 - Uma vitória por pessoa; telefone duplicado bloqueado.
 - Contagem regressiva no telão antes de revelar o ganhador.
 
+## Consulta de CPF (opcional)
+
+Desativada por padrão. No `/admin`, em **Consulta de CPF**, informe a chave da [apicpf.com](https://www.apicpf.com/docs) e ative. O `/cadastro` passa a mostrar o botão **Buscar meu nome pelo CPF**; se a consulta falhar, a pessoa digita o nome e o cadastro segue normalmente.
+
+A chave é global (vale para todas as confras), fica no banco (`app_settings`, ou `data/settings.json` em dev) e nunca é enviada ao navegador. A rota de consulta é pública, limitada a 30 consultas por minuto, e devolve apenas o nome. Considere a LGPD antes de ativar.
+
 ## Onde os dados ficam
 
 | Ambiente | Armazenamento |

@@ -59,3 +59,8 @@ create table if not exists event_images (
 
 create index if not exists idx_prizes_event_ordem on prizes (event_id, ordem);
 create index if not exists idx_participants_event_created on participants (event_id, created_at desc);
+
+create table if not exists app_settings (
+  key text primary key,
+  value text not null
+);
