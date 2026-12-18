@@ -128,7 +128,6 @@ export default function CadastroPage() {
         Li e aceito os termos: meus dados (nome, CPF, setor, empresa e telefone) serão usados para
         os sorteios desta confra e, se eu ganhar, meu nome, setor, empresa e o final do telefone
         aparecerão no telão.
-        {lookupEnabled ? " Se eu usar a busca pelo CPF, ele será enviado à apicpf.com." : ""}
       </span>
     </label>
   );
