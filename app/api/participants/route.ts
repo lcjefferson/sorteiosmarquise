@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/admin-auth";
+import { readCpfApiSettings } from "@/lib/cpf-api-settings";
+import { lookupCpf } from "@/lib/cpf-lookup";
 import {
   countDuplicateParticipants,
   deleteAllParticipants,
@@ -48,13 +50,13 @@ export async function POST(request: Request) {
   }
 
   const data = body as Record<string, string>;
-  const nome = data.nome?.trim();
+  let nome = data.nome?.trim();
   const setor = data.setor?.trim();
   const empresaFilial = data.empresaFilial?.trim();
   const cpf = data.cpf?.trim();
   const telefone = data.telefone?.trim();
 
-  if (!nome || !setor || !empresaFilial || !cpf || !telefone) {
+  if (!setor || !empresaFilial || !cpf || !telefone) {
     return NextResponse.json({ error: "Preencha todos os campos" }, { status: 400 });
   }
 
@@ -65,6 +67,16 @@ export async function POST(request: Request) {
   const phoneNorm = normalizePhone(telefone);
   if (phoneNorm.length < 10) {
     return NextResponse.json({ error: "Telefone inválido" }, { status: 400 });
+  }
+
+  // Com a consulta ativa, vale o nome do CPF. O digitado só é usado se a API não devolver um nome.
+  const { enabled, apiKey } = await readCpfApiSettings();
+  if (enabled && apiKey) {
+    const found = await lookupCpf(cpf, apiKey);
+    if (found.ok) nome = found.nome;
+  }
+  if (!nome) {
+    return NextResponse.json({ error: "Preencha todos os campos" }, { status: 400 });
   }
 
   const cpfFormatted = formatCpf(cpf);

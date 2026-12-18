@@ -56,7 +56,7 @@ export function AdminCpfApiPanel() {
     <section className="mt-8 rounded-2xl border border-white/10 bg-marquise-panel p-5">
       <h2 className="text-lg font-semibold">Consulta de CPF (opcional)</h2>
       <p className="mt-2 text-sm text-white/60">
-        Quando ativada, o cadastro mostra o botão “Buscar meu nome pelo CPF”, usando a{" "}
+        Quando ativada, o nome no cadastro vem do CPF e não pode ser alterado, usando a{" "}
         <a href="https://www.apicpf.com/docs" target="_blank" rel="noreferrer" className="underline">
           apicpf.com
         </a>

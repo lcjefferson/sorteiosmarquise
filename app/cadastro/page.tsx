@@ -26,8 +26,7 @@ export default function CadastroPage() {
       .catch(() => undefined);
   }, []);
 
-  async function lookupName() {
-    const asked = normalizeCpf(cpf);
+  async function lookupName(asked: string) {
     setLookupBusy(true);
     setLookupMessage("");
     try {
@@ -47,12 +46,22 @@ export default function CadastroPage() {
     }
   }
 
+  // busca automática assim que o CPF está completo e os termos foram aceitos
+  useEffect(() => {
+    if (lookupEnabled && aceite && isValidCpf(cpf)) void lookupName(normalizeCpf(cpf));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookupEnabled, aceite, cpf]);
+
+  /** O nome só pode ser digitado se a consulta estiver desligada ou não devolver um nome. */
+  const nomeTravado = lookupEnabled && !lookupMessage;
+
   function onTelefoneChange(value: string) {
     setTelefone(formatPhoneInput(value));
   }
 
   function onCpfChange(value: string) {
     const digits = normalizeCpf(value).slice(0, 11);
+    if (lookupEnabled && digits !== cpfRef.current) setNome("");
     cpfRef.current = digits;
     setLookupMessage("");
     if (digits.length <= 3) setCpf(digits);
@@ -81,14 +90,14 @@ export default function CadastroPage() {
           aceite,
         }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = (await res.json()) as { error?: string; participant?: { nome: string } };
       if (!res.ok) {
         setStatus("error");
         setMessage(json.error ?? "Não foi possível cadastrar");
         return;
       }
       setStatus("ok");
-      setMessage(`Cadastro confirmado! Boa sorte, ${nome.split(" ")[0]}!`);
+      setMessage(`Cadastro confirmado! Boa sorte, ${(json.participant?.nome ?? nome).split(" ")[0]}!`);
       setNome("");
       setSetor("");
       setEmpresaFilial("");
@@ -148,14 +157,6 @@ export default function CadastroPage() {
         {lookupEnabled ? (
           <>
             {aceiteField}
-            <button
-              type="button"
-              disabled={lookupBusy || !aceite || !isValidCpf(cpf)}
-              onClick={() => void lookupName()}
-              className="rounded-xl border border-marquise-orange py-3 font-semibold text-white disabled:opacity-40"
-            >
-              {lookupBusy ? "Buscando…" : "Buscar meu nome pelo CPF"}
-            </button>
             {lookupMessage ? (
               <p role="status" className="text-sm text-amber-200">
                 {lookupMessage}
@@ -170,6 +171,11 @@ export default function CadastroPage() {
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             autoComplete="name"
+            readOnly={nomeTravado}
+            aria-busy={lookupBusy}
+            placeholder={
+              nomeTravado ? (lookupBusy ? "Buscando…" : "Preenchido automaticamente pelo CPF") : ""
+            }
             required
           />
         </label>

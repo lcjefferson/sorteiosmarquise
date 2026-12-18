@@ -21,7 +21,7 @@ Sistema web para cadastro na entrada (tablets), painel administrativo e telão c
 
 ## Consulta de CPF (opcional)
 
-Desativada por padrão. No `/admin`, em **Consulta de CPF**, informe a chave da [apicpf.com](https://www.apicpf.com/docs) e ative. O `/cadastro` passa a mostrar o botão **Buscar meu nome pelo CPF**; se a consulta falhar, a pessoa digita o nome e o cadastro segue normalmente.
+Desativada por padrão. No `/admin`, em **Consulta de CPF**, informe a chave da [apicpf.com](https://www.apicpf.com/docs) e ative. No `/cadastro`, o nome é preenchido pelo CPF e não pode ser alterado (o servidor também usa o nome da API). Só se o CPF não for encontrado ou a consulta falhar a pessoa digita o nome.
 
 A chave é global (vale para todas as confras), fica no banco (`app_settings`, ou `data/settings.json` em dev) e nunca é enviada ao navegador. A rota de consulta é pública, limitada a 30 consultas por minuto, e devolve apenas o nome. Considere a LGPD antes de ativar.
 
